@@ -4,7 +4,9 @@ from app.config import DATABASE_URL
 from app.models import Base, Category
 
 engine = create_engine(DATABASE_URL, pool_pre_ping=True)
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+SessionLocal = sessionmaker(
+    bind=engine, autoflush=False, autocommit=False, expire_on_commit=False
+)
 
 DEFAULT_CATEGORIES = [
     ("Food", "expense"),

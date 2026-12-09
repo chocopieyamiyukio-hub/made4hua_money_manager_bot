@@ -11,14 +11,6 @@ from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     Message,
-)
-
-from aiogram.types import (
-    BufferedInputFile,
-    CallbackQuery,
-    InlineKeyboardButton,
-    InlineKeyboardMarkup,
-    Message,
     WebAppInfo,
 )
 
@@ -204,8 +196,9 @@ async def cmd_budget(message: Message) -> None:
 
         try:
             budget_val = Decimal(arg.replace(",", ""))
-            if budget_val <= 0:
+            if not budget_val.is_finite() or budget_val <= 0 or budget_val >= Decimal("10000000000"):
                 raise InvalidOperation
+            budget_val = budget_val.quantize(Decimal("0.01"))
         except InvalidOperation:
             await message.answer("⚠️ Invalid amount. Example: <code>/budget 300000</code>")
             return

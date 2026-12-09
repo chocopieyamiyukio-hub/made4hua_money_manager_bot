@@ -76,9 +76,10 @@
         <button type="button" id="btn-expense" class="active expense" onclick="setType('expense')">- Expense</button>
         <button type="button" id="btn-income" onclick="setType('income')">+ Income</button>
       </div>
-      <input id="tx-amount" type="number" step="0.01" min="1" placeholder="Amount (e.g. 5000)" required />
+      <input id="tx-amount" type="number" step="0.01" min="0.01" placeholder="Amount (e.g. 5000)" required />
       <input id="tx-note" type="text" maxlength="255" placeholder="Note (e.g. lunch, grab, salary)" />
       <button class="btn" type="submit">Save Transaction</button>
+      <div id="tx-error" class="red" style="font-size:13px;display:none;"></div>
     </form>
   </div>
 
@@ -107,6 +108,12 @@
 
     function fmt(num, cur) {
       return Number(num).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " " + cur;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, ch => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[ch]));
     }
 
     function setType(type) {
@@ -186,11 +193,13 @@
         const sign = isInc ? "+" : "-";
         const cls = isInc ? "green" : "red";
         const dateStr = new Date(tx.created_at).toLocaleDateString();
+        const title = escapeHtml(tx.note || tx.category || "Transaction");
+        const category = escapeHtml(tx.category || "Uncategorized");
         return `
           <div class="tx-item">
             <div>
-              <div class="tx-title">${tx.note || tx.category || "Transaction"}</div>
-              <div class="tx-sub">${tx.category || "Uncategorized"} • ${dateStr}</div>
+              <div class="tx-title">${title}</div>
+              <div class="tx-sub">${category} • ${dateStr}</div>
             </div>
             <div class="tx-amt ${cls}">${sign}${fmt(tx.amount, bal.currency)}</div>
           </div>
@@ -201,18 +210,29 @@
     async function submitTx(e) {
       e.preventDefault();
       if (!telegramId) return;
+      const errEl = document.getElementById("tx-error");
+      errEl.style.display = "none";
       const amount = document.getElementById("tx-amount").value;
       const note = document.getElementById("tx-note").value.trim() || null;
 
-      const res = await fetch(`/api/users/${telegramId}/transactions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: txType, amount, note })
-      });
-      if (res.ok) {
-        document.getElementById("tx-amount").value = "";
-        document.getElementById("tx-note").value = "";
-        loadDashboard();
+      try {
+        const res = await fetch(`/api/users/${telegramId}/transactions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: txType, amount, note })
+        });
+        if (res.ok) {
+          document.getElementById("tx-amount").value = "";
+          document.getElementById("tx-note").value = "";
+          loadDashboard();
+        } else {
+          const err = await res.json().catch(() => ({}));
+          errEl.textContent = err.detail || "Failed to save transaction.";
+          errEl.style.display = "block";
+        }
+      } catch {
+        errEl.textContent = "Network error. Please try again.";
+        errEl.style.display = "block";
       }
     }
 
