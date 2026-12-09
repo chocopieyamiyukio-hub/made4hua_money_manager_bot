@@ -1,0 +1,41 @@
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import sessionmaker
+from app.config import DATABASE_URL
+from app.models import Base, Category
+
+engine = create_engine(DATABASE_URL, pool_pre_ping=True)
+SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+
+DEFAULT_CATEGORIES = [
+    ("Food", "expense"),
+    ("Transport", "expense"),
+    ("Bills", "expense"),
+    ("Shopping", "expense"),
+    ("Health", "expense"),
+    ("Other Expense", "expense"),
+    ("Salary", "income"),
+    ("Freelance", "income"),
+    ("Bonus", "income"),
+    ("Other Income", "income"),
+]
+
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def init_db() -> None:
+    Base.metadata.create_all(bind=engine)
+
+    with SessionLocal() as db:
+        existing = db.scalars(
+            select(Category).where(Category.user_id.is_(None))
+        ).all()
+        if not existing:
+            for name, cat_type in DEFAULT_CATEGORIES:
+                db.add(Category(name=name, type=cat_type, user_id=None))
+            db.commit()
