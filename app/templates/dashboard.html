@@ -1,242 +1,1912 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Money Manager Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Money Manager</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <style>
-    :root {
-      --bg: var(--tg-theme-bg-color, #0f172a);
-      --card: var(--tg-theme-secondary-bg-color, #1e293b);
-      --text: var(--tg-theme-text-color, #f8fafc);
-      --hint: var(--tg-theme-hint-color, #94a3b8);
-      --accent: var(--tg-theme-button-color, #3b82f6);
-      --accent-text: var(--tg-theme-button-text-color, #ffffff);
-      --green: #22c55e;
+    :root,
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --bg-elevated: #131c31;
+      --card: rgba(22, 32, 54, 0.88);
+      --card-solid: #162036;
+      --card-hover: #1c2944;
+      --border: rgba(148, 163, 184, 0.14);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --subtle: rgba(148, 163, 184, 0.1);
+      --accent: #3b82f6;
+      --accent-glow: rgba(59, 130, 246, 0.32);
+      --accent-text: #ffffff;
+      --hero-grad: linear-gradient(135deg, #1d4ed8 0%, #2563eb 45%, #0ea5e9 100%);
+      --green: #10b981;
+      --green-bg: rgba(16, 185, 129, 0.15);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.16);
       --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.15);
+      --input-bg: rgba(15, 23, 42, 0.7);
+      --nav-bg: rgba(15, 23, 42, 0.92);
+      --shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding: 16px; max-width: 600px; margin: 0 auto; }
-    .card { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
-    .muted { color: var(--hint); font-size: 13px; }
-    .balance-val { font-size: 28px; font-weight: 700; margin: 6px 0 12px; }
-    .row { display: flex; gap: 12px; }
-    .stat { flex: 1; background: rgba(255,255,255,0.04); padding: 10px 12px; border-radius: 10px; }
-    .stat .val { font-size: 16px; font-weight: 600; margin-top: 4px; }
-    .green { color: var(--green); }
-    .red { color: var(--red); }
-    h3 { font-size: 15px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
-    form { display: flex; flex-direction: column; gap: 10px; }
-    .seg { display: flex; gap: 8px; }
-    .seg button { flex: 1; padding: 9px; border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; background: transparent; color: var(--text); font-weight: 600; cursor: pointer; }
-    .seg button.active.expense { background: rgba(239,68,68,0.2); border-color: var(--red); color: var(--red); }
-    .seg button.active.income { background: rgba(34,197,94,0.2); border-color: var(--green); color: var(--green); }
-    input { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); background: rgba(0,0,0,0.18); color: var(--text); font-size: 15px; }
-    .btn { padding: 11px; border: none; border-radius: 10px; background: var(--accent); color: var(--accent-text); font-weight: 600; font-size: 15px; cursor: pointer; }
-    .btn-outline { background: transparent; border: 1px solid rgba(255,255,255,0.18); color: var(--text); padding: 6px 10px; border-radius: 8px; font-size: 12px; text-decoration: none; }
-    .tx-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.07); }
-    .tx-item:last-child { border-bottom: none; }
-    .tx-title { font-size: 14px; font-weight: 500; }
-    .tx-sub { font-size: 12px; color: var(--hint); margin-top: 2px; }
-    .tx-amt { font-weight: 600; font-size: 14px; }
-    .chart-wrap { max-width: 240px; margin: 0 auto 10px; }
-    #id-box { display: none; }
+
+    [data-theme="light"] {
+      --bg: #f1f5f9;
+      --bg-elevated: #ffffff;
+      --card: rgba(255, 255, 255, 0.94);
+      --card-solid: #ffffff;
+      --card-hover: #f8fafc;
+      --border: rgba(15, 23, 42, 0.08);
+      --text: #0f172a;
+      --muted: #64748b;
+      --subtle: rgba(15, 23, 42, 0.05);
+      --accent: #2563eb;
+      --accent-glow: rgba(37, 99, 235, 0.25);
+      --accent-text: #ffffff;
+      --hero-grad: linear-gradient(135deg, #1e40af 0%, #2563eb 52%, #0284c7 100%);
+      --green: #059669;
+      --green-bg: rgba(5, 150, 105, 0.12);
+      --amber: #d97706;
+      --amber-bg: rgba(217, 119, 6, 0.13);
+      --red: #dc2626;
+      --red-bg: rgba(220, 38, 38, 0.11);
+      --input-bg: #f8fafc;
+      --nav-bg: rgba(255, 255, 255, 0.94);
+      --shadow: 0 10px 26px -12px rgba(15, 23, 42, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+      overflow-x: hidden;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    .app-shell {
+      max-width: 540px;
+      margin: 0 auto;
+      padding: 14px 16px 24px;
+    }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: var(--hero-grad);
+      color: #fff;
+      font-weight: 700;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px var(--accent-glow);
+    }
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 16px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .icon-btn:active {
+      transform: scale(0.93);
+    }
+
+    /* Cards */
+    .card {
+      background: var(--card);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .link-btn {
+      background: none;
+      border: none;
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Hero Balance Card */
+    .hero-card {
+      background: var(--hero-grad);
+      color: #ffffff;
+      border: none;
+      border-radius: 22px;
+      padding: 20px 18px 18px;
+      margin-bottom: 14px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 16px 34px -12px rgba(37, 99, 235, 0.55);
+    }
+    .hero-card::after {
+      content: "";
+      position: absolute;
+      width: 170px;
+      height: 170px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.1);
+      top: -65px;
+      right: -45px;
+      pointer-events: none;
+    }
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .hero-label {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      opacity: 0.85;
+    }
+    .currency-pill {
+      background: rgba(255, 255, 255, 0.2);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    .hero-balance {
+      font-size: 30px;
+      font-weight: 800;
+      margin: 2px 0 16px;
+      line-height: 1.15;
+    }
+    .hero-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .hero-stat {
+      background: rgba(15, 23, 42, 0.26);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 10px 12px;
+    }
+    .hero-stat-lbl {
+      font-size: 11px;
+      opacity: 0.85;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .hero-stat-val {
+      font-size: 15px;
+      font-weight: 700;
+      margin-top: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Budget Progress */
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--subtle);
+      overflow: hidden;
+      margin: 10px 0 8px;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge.green { background: var(--green-bg); color: var(--green); }
+    .badge.amber { background: var(--amber-bg); color: var(--amber); }
+    .badge.red { background: var(--red-bg); color: var(--red); }
+
+    .budget-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Tabs */
+    .tab-pane {
+      display: none;
+      animation: fadeSlide 0.2s ease;
+    }
+    .tab-pane.active {
+      display: block;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Transaction List */
+    .tx-group-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin: 12px 2px 6px;
+    }
+    .tx-group-title:first-child {
+      margin-top: 2px;
+    }
+    .tx-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 8px;
+      margin: 0 -8px;
+      border-radius: 13px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .tx-row:last-child {
+      border-bottom: none;
+    }
+    .tx-row:active,
+    .tx-row:hover {
+      background: var(--subtle);
+    }
+    .tx-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 13px;
+      background: var(--subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 19px;
+      flex-shrink: 0;
+    }
+    .tx-body {
+      flex: 1;
+      min-width: 0;
+    }
+    .tx-title {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tx-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tx-right {
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .tx-amt {
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .tx-edit-hint {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .green-text { color: var(--green); }
+    .red-text { color: var(--red); }
+
+    /* Analytics */
+    .month-switcher {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 8px 10px;
+      margin-bottom: 14px;
+    }
+    .month-label {
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .kpi-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 11px 10px;
+    }
+    .kpi-lbl {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .kpi-val {
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .chart-box {
+      position: relative;
+      max-width: 220px;
+      margin: 6px auto 14px;
+    }
+    .chart-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      text-align: center;
+    }
+    .chart-center-lbl {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .chart-center-val {
+      font-size: 14px;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+    .cat-rank-item {
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .cat-rank-item:last-child {
+      border-bottom: none;
+    }
+    .cat-rank-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .cat-bar-track {
+      height: 6px;
+      border-radius: 999px;
+      background: var(--subtle);
+      overflow: hidden;
+    }
+    .cat-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    /* History Filters & Search */
+    .toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .filter-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-text);
+    }
+    .csv-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: var(--card-solid);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .input {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 13px;
+      border: 1px solid var(--border);
+      background: var(--input-bg);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .input:focus {
+      border-color: var(--accent);
+    }
+
+    /* Settings */
+    .currency-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .cur-chip {
+      padding: 10px 6px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--subtle);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .cur-chip.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-text);
+      box-shadow: 0 4px 12px var(--accent-glow);
+    }
+
+    /* Buttons */
+    .btn {
+      width: 100%;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 13px;
+      background: var(--accent);
+      color: var(--accent-text);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    .btn:active {
+      transform: scale(0.98);
+    }
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .btn-ghost {
+      background: var(--subtle);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-danger {
+      background: var(--red-bg);
+      color: var(--red);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    /* Bottom Navigation & FAB */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      background: var(--nav-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-top: 1px solid var(--border);
+      padding: 6px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+    }
+    .bottom-nav-inner {
+      max-width: 540px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+    }
+    .nav-item {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 4px;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+    .nav-item .nav-ico {
+      font-size: 19px;
+      line-height: 1.1;
+    }
+    .nav-item.active {
+      color: var(--accent);
+      background: var(--subtle);
+    }
+
+    .fab {
+      position: fixed;
+      right: max(18px, calc(50% - 252px));
+      bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+      z-index: 45;
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      border: none;
+      background: var(--hero-grad);
+      color: #ffffff;
+      font-size: 28px;
+      font-weight: 400;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(37, 99, 235, 0.5);
+      transition: transform 0.15s ease;
+    }
+    .fab:active {
+      transform: scale(0.92);
+    }
+
+    /* Bottom Sheet Modal */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(2, 6, 23, 0.62);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .sheet {
+      width: 100%;
+      max-width: 540px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--bg-elevated);
+      border-top-left-radius: 24px;
+      border-top-right-radius: 24px;
+      border: 1px solid var(--border);
+      padding: 12px 18px calc(22px + env(safe-area-inset-bottom, 0px));
+      transform: translateY(100%);
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .backdrop.open .sheet {
+      transform: translateY(0);
+    }
+    .sheet-handle {
+      width: 40px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border);
+      margin: 2px auto 14px;
+    }
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .sheet-title {
+      font-size: 17px;
+      font-weight: 800;
+    }
+
+    .seg-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--subtle);
+      padding: 4px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+    }
+    .seg-btn {
+      padding: 10px;
+      border: none;
+      border-radius: 11px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .seg-btn.active.expense {
+      background: var(--red);
+      color: #fff;
+    }
+    .seg-btn.active.income {
+      background: var(--green);
+      color: #fff;
+    }
+
+    .amount-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    .amount-cur {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--muted);
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: var(--subtle);
+    }
+    .amount-input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 26px;
+      font-weight: 800;
+      outline: none;
+      width: 100%;
+    }
+
+    .field-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: block;
+    }
+    .cat-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 14px;
+    }
+    .cat-chip {
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--subtle);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .cat-chip.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-text);
+    }
+
+    /* Skeleton & Empty States */
+    .skeleton {
+      background: linear-gradient(90deg, var(--subtle) 25%, var(--border) 50%, var(--subtle) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.3s infinite;
+      border-radius: 10px;
+      height: 18px;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    .empty-state {
+      text-align: center;
+      padding: 24px 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .empty-ico {
+      font-size: 32px;
+      margin-bottom: 8px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-80px);
+      z-index: 90;
+      background: var(--card-solid);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: var(--shadow);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .confirm-box {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--red-bg);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      display: none;
+    }
+    .confirm-box.show {
+      display: block;
+    }
   </style>
 </head>
 <body>
-  <div id="id-box" class="card">
-    <h3>Enter Telegram ID</h3>
-    <div class="row">
-      <input id="manual-id" type="number" placeholder="Your Telegram ID" />
-      <button class="btn" onclick="setManualId()">Load</button>
+  <div id="toast" class="toast">Saved</div>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div id="user-avatar" class="avatar">M</div>
+        <div>
+          <div id="user-greeting" class="brand-title">Money Manager</div>
+          <div id="user-sub" class="brand-sub">Personal Finance</div>
+        </div>
+      </div>
+      <button class="icon-btn" onclick="refreshAll(true)" title="Refresh">↻</button>
+    </header>
+
+    <!-- Browser Fallback Card (shown when opened outside Telegram without ?tg_id=) -->
+    <div id="fallback-card" class="card" style="display:none;">
+      <div class="card-header">
+        <span class="card-title">🔑 Connect Telegram Account</span>
+      </div>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:12px;">
+        Opened outside Telegram. Enter your numeric Telegram ID to load your wallet (make sure you've sent <b>/start</b> to the bot first).
+      </p>
+      <form onsubmit="connectManualId(event)" style="display:flex;gap:8px;">
+        <input id="manual-tg-id" class="input" type="number" placeholder="e.g. 123456789" required />
+        <button class="btn" type="submit" style="width:auto;padding:0 18px;">Load</button>
+      </form>
     </div>
+
+    <!-- Main Content Wrapper -->
+    <main id="main-content">
+      <!-- TAB 1: HOME -->
+      <section id="tab-home" class="tab-pane active">
+        <div class="hero-card">
+          <div class="hero-top">
+            <span class="hero-label">Total Net Balance</span>
+            <span id="hero-currency" class="currency-pill">MMK</span>
+          </div>
+          <div id="hero-balance" class="hero-balance tabular">
+            <div class="skeleton" style="width:65%;height:32px;background:rgba(255,255,255,0.22);"></div>
+          </div>
+          <div class="hero-stats">
+            <div class="hero-stat">
+              <div class="hero-stat-lbl"><span>🟢</span> Total Income</div>
+              <div id="hero-income" class="hero-stat-val tabular">—</div>
+            </div>
+            <div class="hero-stat">
+              <div class="hero-stat-lbl"><span>🔴</span> Total Expense</div>
+              <div id="hero-expense" class="hero-stat-val tabular">—</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Monthly Budget Card -->
+        <div class="card">
+          <div class="card-header" style="margin-bottom:4px;">
+            <span class="card-title">🎯 This Month's Budget</span>
+            <span id="home-budget-badge"></span>
+          </div>
+          <div id="home-budget-body">
+            <div class="skeleton" style="width:100%;height:12px;margin-top:8px;"></div>
+          </div>
+        </div>
+
+        <!-- Recent 5 Transactions -->
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">⚡ Recent Activity</span>
+            <button class="link-btn" onclick="switchTab('history')">See All →</button>
+          </div>
+          <div id="home-recent-list">
+            <div class="skeleton" style="margin-bottom:10px;height:42px;"></div>
+            <div class="skeleton" style="margin-bottom:10px;height:42px;"></div>
+            <div class="skeleton" style="height:42px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: ANALYTICS -->
+      <section id="tab-analytics" class="tab-pane">
+        <div class="month-switcher">
+          <button class="icon-btn" onclick="shiftAnalyticsMonth(-1)" aria-label="Previous Month">‹</button>
+          <div id="analytics-month-label" class="month-label">This Month</div>
+          <button class="icon-btn" onclick="shiftAnalyticsMonth(1)" aria-label="Next Month">›</button>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <div class="kpi-lbl">Income</div>
+            <div id="ana-income" class="kpi-val green-text tabular">—</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-lbl">Expense</div>
+            <div id="ana-expense" class="kpi-val red-text tabular">—</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-lbl">Net Saved</div>
+            <div id="ana-net" class="kpi-val tabular">—</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">🍩 Expense by Category</span>
+          </div>
+          <div id="ana-chart-wrap" class="chart-box" style="display:none;">
+            <canvas id="ana-chart"></canvas>
+            <div class="chart-center">
+              <span class="chart-center-lbl">Spent</span>
+              <span id="ana-chart-total" class="chart-center-val tabular">0</span>
+            </div>
+          </div>
+          <div id="ana-empty" class="empty-state" style="display:none;">
+            <div class="empty-ico">📊</div>
+            No expenses recorded for this month.
+          </div>
+          <div id="ana-breakdown"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: HISTORY -->
+      <section id="tab-history" class="tab-pane">
+        <div class="toolbar">
+          <div class="filter-row">
+            <div class="pills">
+              <button class="pill active" data-filter="all" onclick="setHistoryFilter('all')">All</button>
+              <button class="pill" data-filter="expense" onclick="setHistoryFilter('expense')">Expense</button>
+              <button class="pill" data-filter="income" onclick="setHistoryFilter('income')">Income</button>
+            </div>
+            <a id="csv-export-btn" class="csv-btn" href="#" target="_blank" rel="noopener">📤 Download CSV</a>
+          </div>
+          <input id="history-search" class="input" type="search" placeholder="🔍 Search by note or category..." oninput="renderHistoryList()" />
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">🧾 Transactions</span>
+            <span id="history-count" style="font-size:12px;color:var(--muted);">0 items</span>
+          </div>
+          <div id="history-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: SETTINGS -->
+      <section id="tab-settings" class="tab-pane">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">💱 Default Currency</span>
+          </div>
+          <div id="currency-chips" class="currency-grid">
+            <button type="button" class="cur-chip" data-cur="MMK" onclick="selectCurrency('MMK')">MMK</button>
+            <button type="button" class="cur-chip" data-cur="USD" onclick="selectCurrency('USD')">USD</button>
+            <button type="button" class="cur-chip" data-cur="AED" onclick="selectCurrency('AED')">AED</button>
+            <button type="button" class="cur-chip" data-cur="THB" onclick="selectCurrency('THB')">THB</button>
+            <button type="button" class="cur-chip" data-cur="SGD" onclick="selectCurrency('SGD')">SGD</button>
+          </div>
+          <p style="font-size:12px;color:var(--muted);">
+            Tap a currency above to switch your wallet display immediately.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">🎯 Monthly Spending Budget</span>
+          </div>
+          <form onsubmit="saveBudgetSetting(event)">
+            <label class="field-label" for="settings-budget-input">Monthly Limit (<span id="settings-cur-lbl">MMK</span>)</label>
+            <input id="settings-budget-input" class="input tabular" type="number" step="0.01" min="0.01" inputmode="decimal" placeholder="e.g. 300000" style="margin-bottom:10px;" />
+            <div class="btn-row">
+              <button class="btn" type="submit">Save Budget</button>
+              <button class="btn btn-ghost" type="button" onclick="disableBudgetSetting()">Disable</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">👤 Account Info</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;">
+            <span style="color:var(--muted);">Telegram ID</span>
+            <span id="settings-tg-id" class="tabular" style="font-weight:700;">—</span>
+          </div>
+          <div id="switch-id-wrap" style="margin-top:12px;display:none;">
+            <button class="btn btn-ghost" type="button" onclick="promptSwitchId()">Switch Telegram ID</button>
+          </div>
+        </div>
+      </section>
+    </main>
   </div>
 
-  <div class="card">
-    <div class="muted">Net Balance</div>
-    <div id="net-balance" class="balance-val">Loading...</div>
-    <div class="row">
-      <div class="stat">
-        <div class="muted">Income</div>
-        <div id="total-income" class="val green">-</div>
-      </div>
-      <div class="stat">
-        <div class="muted">Expense</div>
-        <div id="total-expense" class="val red">-</div>
-      </div>
+  <!-- Floating + Quick Add Button -->
+  <button id="fab-add" class="fab" onclick="openAddSheet()" aria-label="Add Transaction">+</button>
+
+  <!-- Bottom Tab Bar -->
+  <nav class="bottom-nav">
+    <div class="bottom-nav-inner">
+      <button class="nav-item active" data-tab="home" onclick="switchTab('home')">
+        <span class="nav-ico">🏠</span>
+        <span>Home</span>
+      </button>
+      <button class="nav-item" data-tab="analytics" onclick="switchTab('analytics')">
+        <span class="nav-ico">📊</span>
+        <span>Analytics</span>
+      </button>
+      <button class="nav-item" data-tab="history" onclick="switchTab('history')">
+        <span class="nav-ico">🧾</span>
+        <span>History</span>
+      </button>
+      <button class="nav-item" data-tab="settings" onclick="switchTab('settings')">
+        <span class="nav-ico">⚙️</span>
+        <span>Settings</span>
+      </button>
     </div>
-  </div>
+  </nav>
 
-  <div class="card">
-    <h3>Quick Add</h3>
-    <form onsubmit="submitTx(event)">
-      <div class="seg">
-        <button type="button" id="btn-expense" class="active expense" onclick="setType('expense')">- Expense</button>
-        <button type="button" id="btn-income" onclick="setType('income')">+ Income</button>
+  <!-- Add / Edit Transaction Bottom Sheet Modal -->
+  <div id="tx-backdrop" class="backdrop" onclick="handleBackdropClick(event)">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <span id="sheet-title" class="sheet-title">Quick Add</span>
+        <button class="icon-btn" type="button" onclick="closeSheet()" style="width:32px;height:32px;">✕</button>
       </div>
-      <input id="tx-amount" type="number" step="0.01" min="0.01" placeholder="Amount (e.g. 5000)" required />
-      <input id="tx-note" type="text" maxlength="255" placeholder="Note (e.g. lunch, grab, salary)" />
-      <button class="btn" type="submit">Save Transaction</button>
-      <div id="tx-error" class="red" style="font-size:13px;display:none;"></div>
-    </form>
-  </div>
 
-  <div class="card">
-    <h3>This Month by Category</h3>
-    <div class="chart-wrap"><canvas id="cat-chart"></canvas></div>
-    <div id="cat-empty" class="muted" style="text-align:center;display:none;">No expenses this month yet.</div>
-  </div>
+      <form id="tx-form" onsubmit="submitSheetForm(event)">
+        <!-- Type toggle (shown in Add mode; locked badge in Edit mode) -->
+        <div id="sheet-type-toggle" class="seg-toggle">
+          <button type="button" id="seg-expense" class="seg-btn active expense" onclick="setSheetType('expense')">− Expense</button>
+          <button type="button" id="seg-income" class="seg-btn income" onclick="setSheetType('income')">+ Income</button>
+        </div>
 
-  <div class="card">
-    <h3>
-      <span>Recent Transactions</span>
-      <a id="csv-link" class="btn-outline" href="#">Download CSV</a>
-    </h3>
-    <div id="tx-list" class="muted">Loading...</div>
+        <div class="amount-wrap">
+          <span id="sheet-currency" class="amount-cur">MMK</span>
+          <input id="sheet-amount" class="amount-input tabular" type="number" step="0.01" min="0.01" max="9999999999.99" inputmode="decimal" placeholder="0.00" required />
+        </div>
+
+        <span class="field-label">Category</span>
+        <div id="sheet-cat-chips" class="cat-chips"></div>
+
+        <label class="field-label" for="sheet-note">Note (optional)</label>
+        <input id="sheet-note" class="input" type="text" maxlength="255" placeholder="e.g. Lunch, Grab taxi, Monthly salary..." style="margin-bottom:14px;" />
+
+        <button id="sheet-save-btn" class="btn" type="submit">Save Transaction</button>
+
+        <!-- Edit-mode Delete Action -->
+        <div id="sheet-delete-wrap" style="margin-top:10px;display:none;">
+          <button class="btn btn-danger" type="button" onclick="askDeleteConfirm()">🗑️ Delete Transaction</button>
+          <div id="delete-confirm-box" class="confirm-box">
+            <div style="font-size:13px;font-weight:700;color:var(--red);margin-bottom:8px;">
+              Permanently delete this transaction?
+            </div>
+            <div class="btn-row" style="margin-top:0;">
+              <button class="btn btn-danger" type="button" onclick="confirmDeleteTx()">Yes, Delete</button>
+              <button class="btn btn-ghost" type="button" onclick="cancelDeleteConfirm()">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
   </div>
 
   <script>
     const tg = window.Telegram?.WebApp;
-    if (tg) { tg.ready(); tg.expand(); }
 
-    const params = new URLSearchParams(window.location.search);
-    let telegramId = tg?.initDataUnsafe?.user?.id || params.get("tg_id");
-    let txType = "expense";
-    let chartInstance = null;
+    const CATEGORY_EMOJIS = {
+      "Food": "🍔",
+      "Transport": "🚕",
+      "Bills": "🧾",
+      "Shopping": "🛍️",
+      "Health": "💊",
+      "Other Expense": "📦",
+      "Salary": "💼",
+      "Freelance": "💻",
+      "Bonus": "🎁",
+      "Other Income": "💰",
+      "Uncategorized": "🏷️"
+    };
 
-    function fmt(num, cur) {
-      return Number(num).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " " + cur;
+    const CHART_COLORS = [
+      "#3b82f6", "#10b981", "#f59e0b", "#ef4444",
+      "#8b5cf6", "#ec4899", "#06b6d4", "#f97316"
+    ];
+
+    const MONTH_NAMES = [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December"
+    ];
+
+    const state = {
+      telegramId: null,
+      isInsideTelegram: false,
+      currency: "MMK",
+      monthlyBudget: null,
+      balance: { income: 0, expense: 0, balance: 0 },
+      currentSummary: null,
+      analyticsYear: new Date().getFullYear(),
+      analyticsMonth: new Date().getMonth() + 1,
+      analyticsSummary: null,
+      categories: { expense: [], income: [] },
+      transactions: [],
+      historyFilter: "all",
+      activeTab: "home",
+      sheetMode: "add", // "add" | "edit"
+      editingTxId: null,
+      sheetType: "expense",
+      selectedCategoryId: null
+    };
+
+    let donutChart = null;
+    let toastTimer = null;
+
+    function hapticImpact(style = "light") {
+      try { tg?.HapticFeedback?.impactOccurred?.(style); } catch {}
+    }
+    function hapticNotify(type = "success") {
+      try { tg?.HapticFeedback?.notificationOccurred?.(type); } catch {}
+    }
+    function hapticSelect() {
+      try { tg?.HapticFeedback?.selectionChanged?.(); } catch {}
     }
 
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, ch => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    function applyTelegramTheme() {
+      const scheme = tg?.colorScheme || "dark";
+      document.documentElement.setAttribute("data-theme", scheme === "light" ? "light" : "dark");
+      const tp = tg?.themeParams || {};
+      if (tp.button_color) {
+        document.documentElement.style.setProperty("--accent", tp.button_color);
+      }
+      if (tp.button_text_color) {
+        document.documentElement.style.setProperty("--accent-text", tp.button_text_color);
+      }
+      try {
+        const bgHex = scheme === "light" ? "#f1f5f9" : "#0b1120";
+        tg?.setBackgroundColor?.(bgHex);
+        tg?.setHeaderColor?.(bgHex);
+      } catch {}
+    }
+
+    function escapeHtml(val) {
+      return String(val ?? "").replace(/[&<>"']/g, ch => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
       }[ch]));
     }
 
-    function setType(type) {
-      txType = type;
-      document.getElementById("btn-expense").className = type === "expense" ? "active expense" : "";
-      document.getElementById("btn-income").className = type === "income" ? "active income" : "";
+    function catEmoji(name) {
+      return CATEGORY_EMOJIS[name] || "🏷️";
     }
 
-    function setManualId() {
-      const val = document.getElementById("manual-id").value.trim();
-      if (val) {
-        telegramId = val;
-        document.getElementById("id-box").style.display = "none";
-        loadDashboard();
+    function fmtMoney(num, cur = state.currency) {
+      const val = Number(num || 0);
+      return val.toLocaleString(undefined, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }) + " " + cur;
+    }
+
+    function fmtCompact(num) {
+      const val = Number(num || 0);
+      if (Math.abs(val) >= 1_000_000) return (val / 1_000_000).toFixed(2) + "M";
+      if (Math.abs(val) >= 10_000) return (val / 1_000).toFixed(1) + "k";
+      return val.toLocaleString(undefined, { maximumFractionDigits: 2 });
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
+    }
+
+    function initApp() {
+      if (tg) {
+        tg.ready();
+        tg.expand();
+        applyTelegramTheme();
+        tg.onEvent?.("themeChanged", applyTelegramTheme);
       }
-    }
 
-    async function loadDashboard() {
-      if (!telegramId) {
-        document.getElementById("id-box").style.display = "block";
-        document.getElementById("net-balance").textContent = "-";
-        document.getElementById("tx-list").textContent = "Open from Telegram /dashboard or enter Telegram ID above.";
+      const tgUser = tg?.initDataUnsafe?.user;
+      const params = new URLSearchParams(window.location.search);
+      const urlTgId = params.get("tg_id");
+      const savedTgId = sessionStorage.getItem("money_bot_tg_id");
+
+      if (tgUser?.id) {
+        state.telegramId = String(tgUser.id);
+        state.isInsideTelegram = true;
+        const firstName = tgUser.first_name || "Friend";
+        document.getElementById("user-greeting").textContent = `Hi, ${firstName}`;
+        document.getElementById("user-sub").textContent = tgUser.username ? `@${tgUser.username}` : `ID: ${tgUser.id}`;
+        document.getElementById("user-avatar").textContent = firstName.charAt(0).toUpperCase();
+      } else if (urlTgId || savedTgId) {
+        state.telegramId = String(urlTgId || savedTgId).trim();
+        sessionStorage.setItem("money_bot_tg_id", state.telegramId);
+        document.getElementById("user-sub").textContent = `Telegram ID: ${state.telegramId}`;
+        document.getElementById("switch-id-wrap").style.display = "block";
+      }
+
+      if (!state.telegramId) {
+        showFallbackPrompt();
         return;
       }
 
-      document.getElementById("csv-link").href = `/api/users/${telegramId}/export.csv`;
+      hideFallbackPrompt();
+      refreshAll(false);
+    }
 
-      const [balRes, sumRes, txRes] = await Promise.all([
-        fetch(`/api/users/${telegramId}/balance`),
-        fetch(`/api/users/${telegramId}/summary`),
-        fetch(`/api/users/${telegramId}/transactions?limit=15`),
-      ]);
+    function showFallbackPrompt() {
+      document.getElementById("fallback-card").style.display = "block";
+      document.getElementById("main-content").style.display = "none";
+      document.getElementById("fab-add").style.display = "none";
+    }
 
-      if (!balRes.ok) {
-        document.getElementById("net-balance").textContent = "User not found";
-        document.getElementById("tx-list").textContent = "Send /start to the bot first.";
-        return;
+    function hideFallbackPrompt() {
+      document.getElementById("fallback-card").style.display = "none";
+      document.getElementById("main-content").style.display = "block";
+      document.getElementById("fab-add").style.display = "flex";
+    }
+
+    function connectManualId(e) {
+      e.preventDefault();
+      const val = document.getElementById("manual-tg-id").value.trim();
+      if (!val) return;
+      state.telegramId = val;
+      sessionStorage.setItem("money_bot_tg_id", val);
+      document.getElementById("user-sub").textContent = `Telegram ID: ${val}`;
+      document.getElementById("switch-id-wrap").style.display = "block";
+      hideFallbackPrompt();
+      refreshAll(true);
+    }
+
+    function promptSwitchId() {
+      sessionStorage.removeItem("money_bot_tg_id");
+      state.telegramId = null;
+      showFallbackPrompt();
+    }
+
+    function switchTab(tabName) {
+      if (state.activeTab === tabName) return;
+      hapticSelect();
+      state.activeTab = tabName;
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+      document.getElementById(`tab-${tabName}`).classList.add("active");
+      document.querySelectorAll(".nav-item").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.tab === tabName);
+      });
+      if (tabName === "analytics") {
+        loadAnalyticsMonth();
       }
+    }
 
-      const bal = await balRes.json();
-      const sum = await sumRes.json();
-      const txs = await txRes.json();
+    async function refreshAll(withFeedback = false) {
+      if (!state.telegramId) return;
+      if (withFeedback) hapticImpact("light");
 
-      document.getElementById("net-balance").textContent = fmt(bal.balance, bal.currency);
-      document.getElementById("total-income").textContent = fmt(bal.income, bal.currency);
-      document.getElementById("total-expense").textContent = fmt(bal.expense, bal.currency);
+      document.getElementById("csv-export-btn").href = `/api/users/${encodeURIComponent(state.telegramId)}/export.csv`;
+      document.getElementById("settings-tg-id").textContent = state.telegramId;
 
-      const ctx = document.getElementById("cat-chart");
-      if (sum.expense_by_category.length === 0) {
-        ctx.style.display = "none";
-        document.getElementById("cat-empty").style.display = "block";
+      try {
+        const now = new Date();
+        const curY = now.getFullYear();
+        const curM = now.getMonth() + 1;
+
+        const [balRes, sumRes, txRes, catRes] = await Promise.all([
+          fetch(`/api/users/${encodeURIComponent(state.telegramId)}/balance`),
+          fetch(`/api/users/${encodeURIComponent(state.telegramId)}/summary?year=${curY}&month=${curM}`),
+          fetch(`/api/users/${encodeURIComponent(state.telegramId)}/transactions?limit=150`),
+          fetch(`/api/users/${encodeURIComponent(state.telegramId)}/categories`)
+        ]);
+
+        if (balRes.status === 404) {
+          document.getElementById("hero-balance").textContent = "User Not Found";
+          document.getElementById("home-budget-body").innerHTML =
+            `<div style="font-size:13px;color:var(--muted);">Send <b>/start</b> to the Telegram bot first to initialize your wallet.</div>`;
+          document.getElementById("home-recent-list").innerHTML =
+            `<div class="empty-state"><div class="empty-ico">🤖</div>Send /start in Telegram, then tap Refresh.</div>`;
+          if (!state.isInsideTelegram) {
+            document.getElementById("fallback-card").style.display = "block";
+          }
+          return;
+        }
+
+        if (!balRes.ok) throw new Error("Failed to load wallet data");
+
+        const [bal, sum, txs, cats] = await Promise.all([
+          balRes.json(),
+          sumRes.json(),
+          txRes.json(),
+          catRes.ok ? catRes.json() : Promise.resolve({ expense: [], income: [] })
+        ]);
+
+        state.currency = bal.currency || "MMK";
+        state.monthlyBudget = sum.monthly_budget ?? bal.monthly_budget ?? null;
+        state.balance = bal;
+        state.currentSummary = sum;
+        state.transactions = Array.isArray(txs) ? txs : [];
+        state.categories = Array.isArray(cats)
+          ? {
+              expense: cats.filter(c => c.type === "expense"),
+              income: cats.filter(c => c.type === "income")
+            }
+          : { expense: cats.expense || [], income: cats.income || [] };
+
+        renderHome();
+        renderHistoryList();
+        renderSettings();
+
+        if (state.analyticsYear === curY && state.analyticsMonth === curM) {
+          state.analyticsSummary = sum;
+          renderAnalytics();
+        } else if (state.activeTab === "analytics") {
+          await loadAnalyticsMonth();
+        }
+
+        if (withFeedback) showToast("Synced");
+      } catch (err) {
+        showToast("Connection error — please retry");
+      }
+    }
+
+    function renderHome() {
+      const cur = state.currency;
+      document.getElementById("hero-currency").textContent = cur;
+      document.getElementById("hero-balance").textContent = fmtMoney(state.balance.balance, cur);
+      document.getElementById("hero-income").textContent = "+" + fmtMoney(state.balance.income, cur);
+      document.getElementById("hero-expense").textContent = "-" + fmtMoney(state.balance.expense, cur);
+
+      // Budget Progress Card
+      const badgeEl = document.getElementById("home-budget-badge");
+      const bodyEl = document.getElementById("home-budget-body");
+      const budget = Number(state.monthlyBudget || 0);
+      const spent = Number(state.currentSummary?.expense || 0);
+
+      if (!budget || budget <= 0) {
+        badgeEl.innerHTML = "";
+        bodyEl.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-top:6px;">
+            <span style="font-size:13px;color:var(--muted);">No monthly limit configured.</span>
+            <button class="link-btn" onclick="switchTab('settings')">Set Budget →</button>
+          </div>
+        `;
       } else {
-        ctx.style.display = "block";
-        document.getElementById("cat-empty").style.display = "none";
-        if (chartInstance) chartInstance.destroy();
-        chartInstance = new Chart(ctx, {
-          type: "doughnut",
-          data: {
-            labels: sum.expense_by_category.map(c => c.category),
-            datasets: [{
-              data: sum.expense_by_category.map(c => Number(c.total)),
-              backgroundColor: ["#3b82f6", "#ef4444", "#f59e0b", "#10b981", "#8b5cf6", "#ec4899"],
-              borderWidth: 0
-            }]
-          },
-          options: { plugins: { legend: { position: "bottom", labels: { color: getComputedStyle(document.body).color } } } }
-        });
+        const pct = (spent / budget) * 100;
+        const clamped = Math.min(100, Math.max(0, pct));
+        let tone = "green";
+        let color = "var(--green)";
+        let statusText = `${pct.toFixed(0)}% used`;
+
+        if (pct >= 100) {
+          tone = "red";
+          color = "var(--red)";
+          statusText = `${pct.toFixed(0)}% • Exceeded`;
+        } else if (pct >= 80) {
+          tone = "amber";
+          color = "var(--amber)";
+          statusText = `${pct.toFixed(0)}% • Warning`;
+        }
+
+        const diff = budget - spent;
+        const rightMeta = diff >= 0
+          ? `${fmtMoney(diff, cur)} left`
+          : `Over by ${fmtMoney(Math.abs(diff), cur)}`;
+
+        badgeEl.innerHTML = `<span class="badge ${tone}">${escapeHtml(statusText)}</span>`;
+        bodyEl.innerHTML = `
+          <div class="progress-track">
+            <div class="progress-fill" style="width:${clamped}%;background:${color};"></div>
+          </div>
+          <div class="budget-meta tabular">
+            <span>Spent: <b>${escapeHtml(fmtMoney(spent, cur))}</b></span>
+            <span>${escapeHtml(rightMeta)}</span>
+          </div>
+        `;
       }
 
-      const listEl = document.getElementById("tx-list");
-      if (!txs.length) {
-        listEl.textContent = "No transactions yet.";
+      // Recent 5 Transactions
+      const recentEl = document.getElementById("home-recent-list");
+      const top5 = state.transactions.slice(0, 5);
+      if (!top5.length) {
+        recentEl.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-ico">✨</div>
+            No transactions yet. Tap <b>+</b> below to add your first entry!
+          </div>
+        `;
         return;
       }
-      listEl.innerHTML = txs.map(tx => {
-        const isInc = tx.type === "income";
-        const sign = isInc ? "+" : "-";
-        const cls = isInc ? "green" : "red";
-        const dateStr = new Date(tx.created_at).toLocaleDateString();
-        const title = escapeHtml(tx.note || tx.category || "Transaction");
-        const category = escapeHtml(tx.category || "Uncategorized");
+      recentEl.innerHTML = top5.map(tx => buildTxRowHtml(tx)).join("");
+    }
+
+    function buildTxRowHtml(tx) {
+      const isInc = tx.type === "income";
+      const sign = isInc ? "+" : "-";
+      const amtCls = isInc ? "green-text" : "red-text";
+      const catName = tx.category || "Uncategorized";
+      const emoji = catEmoji(catName);
+      const title = tx.note ? tx.note : catName;
+      const dt = new Date(tx.created_at);
+      const timeStr = dt.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
+      return `
+        <div class="tx-row" onclick="openEditSheet(${Number(tx.id)})">
+          <div class="tx-icon">${emoji}</div>
+          <div class="tx-body">
+            <div class="tx-title">${escapeHtml(title)}</div>
+            <div class="tx-sub">${escapeHtml(catName)} • ${escapeHtml(timeStr)}</div>
+          </div>
+          <div class="tx-right">
+            <div class="tx-amt tabular ${amtCls}">${sign}${escapeHtml(fmtMoney(tx.amount, state.currency))}</div>
+            <div class="tx-edit-hint">Tap to edit</div>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ANALYTICS TAB */
+    function shiftAnalyticsMonth(delta) {
+      hapticSelect();
+      let m = state.analyticsMonth + delta;
+      let y = state.analyticsYear;
+      if (m < 1) { m = 12; y -= 1; }
+      if (m > 12) { m = 1; y += 1; }
+      state.analyticsYear = y;
+      state.analyticsMonth = m;
+      loadAnalyticsMonth();
+    }
+
+    async function loadAnalyticsMonth() {
+      if (!state.telegramId) return;
+      const y = state.analyticsYear;
+      const m = state.analyticsMonth;
+      document.getElementById("analytics-month-label").textContent = `${MONTH_NAMES[m - 1]} ${y}`;
+
+      try {
+        const res = await fetch(`/api/users/${encodeURIComponent(state.telegramId)}/summary?year=${y}&month=${m}`);
+        if (!res.ok) return;
+        state.analyticsSummary = await res.json();
+        renderAnalytics();
+      } catch {}
+    }
+
+    function renderAnalytics() {
+      const sum = state.analyticsSummary;
+      if (!sum) return;
+      const cur = sum.currency || state.currency;
+      document.getElementById("analytics-month-label").textContent = `${MONTH_NAMES[sum.month - 1]} ${sum.year}`;
+      document.getElementById("ana-income").textContent = "+" + fmtCompact(sum.income) + " " + cur;
+      document.getElementById("ana-expense").textContent = "-" + fmtCompact(sum.expense) + " " + cur;
+      document.getElementById("ana-net").textContent = fmtCompact(sum.balance) + " " + cur;
+
+      const items = sum.expense_by_category || [];
+      const chartWrap = document.getElementById("ana-chart-wrap");
+      const emptyEl = document.getElementById("ana-empty");
+      const breakdownEl = document.getElementById("ana-breakdown");
+
+      if (!items.length) {
+        chartWrap.style.display = "none";
+        emptyEl.style.display = "block";
+        breakdownEl.innerHTML = "";
+        if (donutChart) {
+          donutChart.destroy();
+          donutChart = null;
+        }
+        return;
+      }
+
+      emptyEl.style.display = "none";
+      chartWrap.style.display = "block";
+      document.getElementById("ana-chart-total").textContent = fmtCompact(sum.expense) + " " + cur;
+
+      const labels = items.map(i => i.category);
+      const values = items.map(i => Number(i.total));
+      const colors = items.map((_, idx) => CHART_COLORS[idx % CHART_COLORS.length]);
+
+      const ctx = document.getElementById("ana-chart");
+      if (donutChart) donutChart.destroy();
+      donutChart = new Chart(ctx, {
+        type: "doughnut",
+        data: {
+          labels,
+          datasets: [{
+            data: values,
+            backgroundColor: colors,
+            borderWidth: 0,
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          cutout: "70%",
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: context => ` ${context.label}: ${fmtMoney(context.raw, cur)}`
+              }
+            }
+          }
+        }
+      });
+
+      const totalExp = Number(sum.expense) || 1;
+      breakdownEl.innerHTML = items.map((item, idx) => {
+        const amt = Number(item.total);
+        const pct = Math.min(100, (amt / totalExp) * 100);
+        const color = colors[idx];
+        const emoji = catEmoji(item.category);
         return `
-          <div class="tx-item">
-            <div>
-              <div class="tx-title">${title}</div>
-              <div class="tx-sub">${category} • ${dateStr}</div>
+          <div class="cat-rank-item">
+            <div class="cat-rank-top">
+              <span>${emoji} ${escapeHtml(item.category)} <span style="color:var(--muted);font-weight:500;">(${pct.toFixed(1)}%)</span></span>
+              <span class="tabular">${escapeHtml(fmtMoney(amt, cur))}</span>
             </div>
-            <div class="tx-amt ${cls}">${sign}${fmt(tx.amount, bal.currency)}</div>
+            <div class="cat-bar-track">
+              <div class="cat-bar-fill" style="width:${pct}%;background:${color};"></div>
+            </div>
           </div>
         `;
       }).join("");
     }
 
-    async function submitTx(e) {
-      e.preventDefault();
-      if (!telegramId) return;
-      const errEl = document.getElementById("tx-error");
-      errEl.style.display = "none";
-      const amount = document.getElementById("tx-amount").value;
-      const note = document.getElementById("tx-note").value.trim() || null;
+    /* HISTORY TAB */
+    function setHistoryFilter(filter) {
+      hapticSelect();
+      state.historyFilter = filter;
+      document.querySelectorAll(".pill[data-filter]").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.filter === filter);
+      });
+      renderHistoryList();
+    }
 
-      try {
-        const res = await fetch(`/api/users/${telegramId}/transactions`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ type: txType, amount, note })
-        });
-        if (res.ok) {
-          document.getElementById("tx-amount").value = "";
-          document.getElementById("tx-note").value = "";
-          loadDashboard();
-        } else {
-          const err = await res.json().catch(() => ({}));
-          errEl.textContent = err.detail || "Failed to save transaction.";
-          errEl.style.display = "block";
+    function formatGroupDate(isoStr) {
+      const d = new Date(isoStr);
+      const today = new Date();
+      const yesterday = new Date();
+      yesterday.setDate(today.getDate() - 1);
+
+      if (d.toDateString() === today.toDateString()) return "Today";
+      if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
+      return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    }
+
+    function renderHistoryList() {
+      const q = (document.getElementById("history-search").value || "").trim().toLowerCase();
+      const filtered = state.transactions.filter(tx => {
+        if (state.historyFilter !== "all" && tx.type !== state.historyFilter) return false;
+        if (q) {
+          const hay = `${tx.note || ""} ${tx.category || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
         }
+        return true;
+      });
+
+      document.getElementById("history-count").textContent =
+        `${filtered.length} ${filtered.length === 1 ? "item" : "items"}`;
+
+      const listEl = document.getElementById("history-list");
+      if (!filtered.length) {
+        listEl.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-ico">🔍</div>
+            No matching transactions found.
+          </div>
+        `;
+        return;
+      }
+
+      const groups = new Map();
+      for (const tx of filtered) {
+        const key = formatGroupDate(tx.created_at);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(tx);
+      }
+
+      let html = "";
+      for (const [dateTitle, items] of groups.entries()) {
+        html += `<div class="tx-group-title">${escapeHtml(dateTitle)}</div>`;
+        html += items.map(tx => buildTxRowHtml(tx)).join("");
+      }
+      listEl.innerHTML = html;
+    }
+
+    /* SETTINGS TAB */
+    function renderSettings() {
+      document.getElementById("settings-cur-lbl").textContent = state.currency;
+      document.querySelectorAll(".cur-chip").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.cur === state.currency);
+      });
+      const budgetInput = document.getElementById("settings-budget-input");
+      budgetInput.value = state.monthlyBudget && Number(state.monthlyBudget) > 0
+        ? Number(state.monthlyBudget)
+        : "";
+    }
+
+    async function selectCurrency(newCur) {
+      if (!state.telegramId || newCur === state.currency) return;
+      hapticImpact("light");
+      try {
+        const res = await fetch(`/api/users/${encodeURIComponent(state.telegramId)}/settings`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ currency: newCur })
+        });
+        if (!res.ok) throw new Error();
+        hapticNotify("success");
+        showToast(`Currency set to ${newCur}`);
+        await refreshAll(false);
       } catch {
-        errEl.textContent = "Network error. Please try again.";
-        errEl.style.display = "block";
+        hapticNotify("error");
+        showToast("Failed to update currency");
       }
     }
 
-    loadDashboard();
+    async function saveBudgetSetting(e) {
+      e.preventDefault();
+      if (!state.telegramId) return;
+      const val = Number(document.getElementById("settings-budget-input").value);
+      if (!val || val <= 0) {
+        showToast("Enter a valid positive budget");
+        return;
+      }
+      try {
+        const res = await fetch(`/api/users/${encodeURIComponent(state.telegramId)}/settings`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ monthly_budget: val })
+        });
+        if (!res.ok) throw new Error();
+        hapticNotify("success");
+        showToast("Monthly budget updated");
+        await refreshAll(false);
+      } catch {
+        hapticNotify("error");
+        showToast("Failed to save budget");
+      }
+    }
+
+    async function disableBudgetSetting() {
+      if (!state.telegramId) return;
+      hapticImpact("light");
+      try {
+        const res = await fetch(`/api/users/${encodeURIComponent(state.telegramId)}/settings`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ monthly_budget: null })
+        });
+        if (!res.ok) throw new Error();
+        document.getElementById("settings-budget-input").value = "";
+        hapticNotify("success");
+        showToast("Monthly budget disabled");
+        await refreshAll(false);
+      } catch {
+        hapticNotify("error");
+        showToast("Failed to update budget");
+      }
+    }
+
+    /* ADD / EDIT BOTTOM SHEET MODAL */
+    function openAddSheet() {
+      if (!state.telegramId) return;
+      hapticImpact("medium");
+      state.sheetMode = "add";
+      state.editingTxId = null;
+      state.sheetType = "expense";
+      state.selectedCategoryId = null;
+
+      document.getElementById("sheet-title").textContent = "Quick Add";
+      document.getElementById("sheet-type-toggle").style.display = "grid";
+      document.getElementById("sheet-currency").textContent = state.currency;
+      document.getElementById("sheet-amount").value = "";
+      document.getElementById("sheet-note").value = "";
+      document.getElementById("sheet-save-btn").textContent = "Save Transaction";
+      document.getElementById("sheet-delete-wrap").style.display = "none";
+      cancelDeleteConfirm();
+
+      syncSheetTypeButtons();
+      renderSheetCategories();
+      document.getElementById("tx-backdrop").classList.add("open");
+      setTimeout(() => document.getElementById("sheet-amount").focus(), 180);
+    }
+
+    function openEditSheet(txId) {
+      const tx = state.transactions.find(t => Number(t.id) === Number(txId));
+      if (!tx) return;
+      hapticImpact("light");
+
+      state.sheetMode = "edit";
+      state.editingTxId = tx.id;
+      state.sheetType = tx.type;
+      state.selectedCategoryId = tx.category_id ?? null;
+
+      // Fallback match by category name if category_id was null
+      if (state.selectedCategoryId === null && tx.category) {
+        const list = state.categories[tx.type] || [];
+        const found = list.find(c => c.name === tx.category);
+        if (found) state.selectedCategoryId = found.id;
+      }
+
+      document.getElementById("sheet-title").textContent =
+        tx.type === "income" ? "Edit Income" : "Edit Expense";
+      document.getElementById("sheet-type-toggle").style.display = "none";
+      document.getElementById("sheet-currency").textContent = state.currency;
+      document.getElementById("sheet-amount").value = Number(tx.amount);
+      document.getElementById("sheet-note").value = tx.note || "";
+      document.getElementById("sheet-save-btn").textContent = "Update Transaction";
+      document.getElementById("sheet-delete-wrap").style.display = "block";
+      cancelDeleteConfirm();
+
+      renderSheetCategories();
+      document.getElementById("tx-backdrop").classList.add("open");
+    }
+
+    function closeSheet() {
+      document.getElementById("tx-backdrop").classList.remove("open");
+      cancelDeleteConfirm();
+    }
+
+    function handleBackdropClick(e) {
+      if (e.target.id === "tx-backdrop") closeSheet();
+    }
+
+    function setSheetType(type) {
+      hapticSelect();
+      state.sheetType = type;
+      state.selectedCategoryId = null;
+      syncSheetTypeButtons();
+      renderSheetCategories();
+    }
+
+    function syncSheetTypeButtons() {
+      const expBtn = document.getElementById("seg-expense");
+      const incBtn = document.getElementById("seg-income");
+      expBtn.className = state.sheetType === "expense" ? "seg-btn active expense" : "seg-btn expense";
+      incBtn.className = state.sheetType === "income" ? "seg-btn active income" : "seg-btn income";
+    }
+
+    function selectCategoryChip(catId) {
+      hapticSelect();
+      state.selectedCategoryId = catId;
+      renderSheetCategories();
+    }
+
+    function renderSheetCategories() {
+      const wrap = document.getElementById("sheet-cat-chips");
+      const list = state.categories[state.sheetType] || [];
+      let html = "";
+
+      if (state.sheetMode === "add") {
+        const autoActive = state.selectedCategoryId === null ? "active" : "";
+        html += `<button type="button" class="cat-chip ${autoActive}" onclick="selectCategoryChip(null)">✨ Auto</button>`;
+      }
+
+      html += list.map(c => {
+        const active = Number(state.selectedCategoryId) === Number(c.id) ? "active" : "";
+        return `<button type="button" class="cat-chip ${active}" onclick="selectCategoryChip(${Number(c.id)})">${catEmoji(c.name)} ${escapeHtml(c.name)}</button>`;
+      }).join("");
+
+      wrap.innerHTML = html;
+    }
+
+    async function submitSheetForm(e) {
+      e.preventDefault();
+      if (!state.telegramId) return;
+
+      const saveBtn = document.getElementById("sheet-save-btn");
+      const amountVal = document.getElementById("sheet-amount").value;
+      const noteVal = document.getElementById("sheet-note").value.trim();
+
+      if (!amountVal || Number(amountVal) <= 0) {
+        showToast("Please enter a valid amount");
+        return;
+      }
+
+      saveBtn.disabled = true;
+      try {
+        if (state.sheetMode === "add") {
+          const payload = {
+            type: state.sheetType,
+            amount: amountVal,
+            note: noteVal || null,
+            category_id: state.selectedCategoryId
+          };
+          const res = await fetch(`/api/users/${encodeURIComponent(state.telegramId)}/transactions`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || "Failed to save");
+          }
+          hapticNotify("success");
+          showToast("Transaction added");
+        } else {
+          const payload = {
+            amount: amountVal,
+            note: noteVal || null
+          };
+          if (state.selectedCategoryId !== null) {
+            payload.category_id = state.selectedCategoryId;
+          }
+          const res = await fetch(`/api/users/${encodeURIComponent(state.telegramId)}/transactions/${state.editingTxId}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || "Failed to update");
+          }
+          hapticNotify("success");
+          showToast("Transaction updated");
+        }
+        closeSheet();
+        await refreshAll(false);
+      } catch (err) {
+        hapticNotify("error");
+        showToast(err.message || "Operation failed");
+      } finally {
+        saveBtn.disabled = false;
+      }
+    }
+
+    function askDeleteConfirm() {
+      hapticImpact("medium");
+      document.getElementById("delete-confirm-box").classList.add("show");
+    }
+
+    function cancelDeleteConfirm() {
+      document.getElementById("delete-confirm-box").classList.remove("show");
+    }
+
+    async function confirmDeleteTx() {
+      if (!state.telegramId || !state.editingTxId) return;
+      try {
+        const res = await fetch(`/api/users/${encodeURIComponent(state.telegramId)}/transactions/${state.editingTxId}`, {
+          method: "DELETE"
+        });
+        if (!res.ok) throw new Error();
+        hapticNotify("success");
+        showToast("Transaction deleted");
+        closeSheet();
+        await refreshAll(false);
+      } catch {
+        hapticNotify("error");
+        showToast("Failed to delete transaction");
+      }
+    }
+
+    initApp();
   </script>
 </body>
 </html>

@@ -29,7 +29,10 @@ app.include_router(api_router)
 
 @app.get("/dashboard", response_class=HTMLResponse)
 def dashboard_page():
-    return DASHBOARD_PATH.read_text(encoding="utf-8")
+    return HTMLResponse(
+        content=DASHBOARD_PATH.read_text(encoding="utf-8"),
+        headers={"Cache-Control": "no-cache"},
+    )
 
 
 @app.get("/")
@@ -52,5 +55,8 @@ async def telegram_webhook(
 
     data = await request.json()
     update = Update.model_validate(data, context={"bot": bot})
-    await dp.feed_update(bot, update)
+    try:
+        await dp.feed_update(bot, update)
+    finally:
+        await bot.session.close()
     return {"ok": True}

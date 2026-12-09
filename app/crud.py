@@ -52,16 +52,24 @@ def get_or_create_user(
     return user
 
 
-def get_categories(db: Session, user_id: int, tx_type: str) -> list[Category]:
-    stmt = (
-        select(Category)
-        .where(
-            Category.type == tx_type,
-            or_(Category.user_id.is_(None), Category.user_id == user_id),
-        )
-        .order_by(Category.id)
-    )
+def get_categories(db: Session, user_id: int, tx_type: str | None = None) -> list[Category]:
+    conditions = [or_(Category.user_id.is_(None), Category.user_id == user_id)]
+    if tx_type:
+        conditions.append(Category.type == tx_type)
+    stmt = select(Category).where(*conditions).order_by(Category.id)
     return list(db.scalars(stmt).all())
+
+
+def get_valid_category(
+    db: Session, user_id: int, category_id: int, expected_type: str | None = None
+) -> Category | None:
+    conditions = [
+        Category.id == category_id,
+        or_(Category.user_id.is_(None), Category.user_id == user_id),
+    ]
+    if expected_type:
+        conditions.append(Category.type == expected_type)
+    return db.scalar(select(Category).where(*conditions))
 
 
 def guess_category(db: Session, user_id: int, tx_type: str, note: str | None) -> Category | None:
@@ -196,6 +204,49 @@ def get_recent_transactions(db: Session, user_id: int, limit: int = 10) -> list[
         .limit(limit)
     )
     return list(db.scalars(stmt).all())
+
+
+def update_transaction(
+    db: Session,
+    user_id: int,
+    tx_id: int,
+    *,
+    amount: Decimal | None = None,
+    update_amount: bool = False,
+    category_id: int | None = None,
+    update_category: bool = False,
+    note: str | None = None,
+    update_note: bool = False,
+) -> Transaction | None:
+    tx = db.scalar(
+        select(Transaction).where(Transaction.id == tx_id, Transaction.user_id == user_id)
+    )
+    if not tx:
+        return None
+    if update_amount and amount is not None:
+        tx.amount = amount
+    if update_category:
+        tx.category_id = category_id
+    if update_note:
+        cleaned = note.strip() if note else ""
+        tx.note = cleaned[:255] if cleaned else None
+    db.commit()
+    return db.scalar(
+        select(Transaction)
+        .options(joinedload(Transaction.category))
+        .where(Transaction.id == tx.id)
+    )
+
+
+def delete_transaction(db: Session, user_id: int, tx_id: int) -> bool:
+    tx = db.scalar(
+        select(Transaction).where(Transaction.id == tx_id, Transaction.user_id == user_id)
+    )
+    if not tx:
+        return False
+    db.delete(tx)
+    db.commit()
+    return True
 
 
 def delete_last_transaction(db: Session, user_id: int) -> Transaction | None:
