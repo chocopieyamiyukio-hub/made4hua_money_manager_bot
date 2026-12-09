@@ -249,24 +249,6 @@ async def cmd_export(message: Message) -> None:
     )
 
 
-@router.message(Command("dashboard"))
-async def cmd_dashboard(message: Message) -> None:
-    keyboard = InlineKeyboardMarkup(
-        inline_keyboard=[
-            [
-                InlineKeyboardButton(
-                    text="📊 Open Money Dashboard",
-                    web_app=WebAppInfo(
-                        url="https://made4huamoneymanagerbot.vercel.app/dashboard"
-                    ),
-                )
-            ]
-        ]
-    )
-    await message.answer(
-        "📱 Tap below to open your interactive Money Dashboard:",
-        reply_markup=keyboard,
-    )
 
 
 @router.message(Command("history"))
@@ -323,6 +305,27 @@ async def cmd_currency(message: Message) -> None:
         crud.set_user_currency(db, user.id, new_currency)
 
     await message.answer(f"✅ Currency updated to <b>{escape(new_currency)}</b>.")
+
+
+@router.message(Command("dashboard"))
+async def cmd_dashboard(message: Message) -> None:
+    keyboard = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="📊 Open Money Dashboard",
+                    web_app=WebAppInfo(
+                        url="https://made4huamoneymanagerbot.vercel.app/dashboard"
+                    ),
+                )
+            ]
+        ]
+    )
+    await message.answer(
+        "📱 Tap below to open your interactive Money Dashboard:",
+        reply_markup=keyboard,
+    )
+
 
 
 @router.message(F.text)
