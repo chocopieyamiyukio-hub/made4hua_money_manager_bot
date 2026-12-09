@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Money Manager Dashboard</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #0f172a);
+      --card: var(--tg-theme-secondary-bg-color, #1e293b);
+      --text: var(--tg-theme-text-color, #f8fafc);
+      --hint: var(--tg-theme-hint-color, #94a3b8);
+      --accent: var(--tg-theme-button-color, #3b82f6);
+      --accent-text: var(--tg-theme-button-text-color, #ffffff);
+      --green: #22c55e;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 16px; max-width: 600px; margin: 0 auto; }
+    .card { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+    .muted { color: var(--hint); font-size: 13px; }
+    .balance-val { font-size: 28px; font-weight: 700; margin: 6px 0 12px; }
+    .row { display: flex; gap: 12px; }
+    .stat { flex: 1; background: rgba(255,255,255,0.04); padding: 10px 12px; border-radius: 10px; }
+    .stat .val { font-size: 16px; font-weight: 600; margin-top: 4px; }
+    .green { color: var(--green); }
+    .red { color: var(--red); }
+    h3 { font-size: 15px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+    form { display: flex; flex-direction: column; gap: 10px; }
+    .seg { display: flex; gap: 8px; }
+    .seg button { flex: 1; padding: 9px; border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; background: transparent; color: var(--text); font-weight: 600; cursor: pointer; }
+    .seg button.active.expense { background: rgba(239,68,68,0.2); border-color: var(--red); color: var(--red); }
+    .seg button.active.income { background: rgba(34,197,94,0.2); border-color: var(--green); color: var(--green); }
+    input { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); background: rgba(0,0,0,0.18); color: var(--text); font-size: 15px; }
+    .btn { padding: 11px; border: none; border-radius: 10px; background: var(--accent); color: var(--accent-text); font-weight: 600; font-size: 15px; cursor: pointer; }
+    .btn-outline { background: transparent; border: 1px solid rgba(255,255,255,0.18); color: var(--text); padding: 6px 10px; border-radius: 8px; font-size: 12px; text-decoration: none; }
+    .tx-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.07); }
+    .tx-item:last-child { border-bottom: none; }
+    .tx-title { font-size: 14px; font-weight: 500; }
+    .tx-sub { font-size: 12px; color: var(--hint); margin-top: 2px; }
+    .tx-amt { font-weight: 600; font-size: 14px; }
+    .chart-wrap { max-width: 240px; margin: 0 auto 10px; }
+    #id-box { display: none; }
+  </style>
+</head>
+<body>
+  <div id="id-box" class="card">
+    <h3>Enter Telegram ID</h3>
+    <div class="row">
+      <input id="manual-id" type="number" placeholder="Your Telegram ID" />
+      <button class="btn" onclick="setManualId()">Load</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="muted">Net Balance</div>
+    <div id="net-balance" class="balance-val">Loading...</div>
+    <div class="row">
+      <div class="stat">
+        <div class="muted">Income</div>
+        <div id="total-income" class="val green">-</div>
+      </div>
+      <div class="stat">
+        <div class="muted">Expense</div>
+        <div id="total-expense" class="val red">-</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Quick Add</h3>
+    <form onsubmit="submitTx(event)">
+      <div class="seg">
+        <button type="button" id="btn-expense" class="active expense" onclick="setType('expense')">- Expense</button>
+        <button type="button" id="btn-income" onclick="setType('income')">+ Income</button>
+      </div>
+      <input id="tx-amount" type="number" step="0.01" min="1" placeholder="Amount (e.g. 5000)" required />
+      <input id="tx-note" type="text" maxlength="255" placeholder="Note (e.g. lunch, grab, salary)" />
+      <button class="btn" type="submit">Save Transaction</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3>This Month by Category</h3>
+    <div class="chart-wrap"><canvas id="cat-chart"></canvas></div>
+    <div id="cat-empty" class="muted" style="text-align:center;display:none;">No expenses this month yet.</div>
+  </div>
+
+  <div class="card">
+    <h3>
+      <span>Recent Transactions</span>
+      <a id="csv-link" class="btn-outline" href="#">Download CSV</a>
+    </h3>
+    <div id="tx-list" class="muted">Loading...</div>
+  </div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) { tg.ready(); tg.expand(); }
+
+    const params = new URLSearchParams(window.location.search);
+    let telegramId = tg?.initDataUnsafe?.user?.id || params.get("tg_id");
+    let txType = "expense";
+    let chartInstance = null;
+
+    function fmt(num, cur) {
+      return Number(num).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " " + cur;
+    }
+
+    function setType(type) {
+      txType = type;
+      document.getElementById("btn-expense").className = type === "expense" ? "active expense" : "";
+      document.getElementById("btn-income").className = type === "income" ? "active income" : "";
+    }
+
+    function setManualId() {
+      const val = document.getElementById("manual-id").value.trim();
+      if (val) {
+        telegramId = val;
+        document.getElementById("id-box").style.display = "none";
+        loadDashboard();
+      }
+    }
+
+    async function loadDashboard() {
+      if (!telegramId) {
+        document.getElementById("id-box").style.display = "block";
+        document.getElementById("net-balance").textContent = "-";
+        document.getElementById("tx-list").textContent = "Open from Telegram /dashboard or enter Telegram ID above.";
+        return;
+      }
+
+      document.getElementById("csv-link").href = `/api/users/${telegramId}/export.csv`;
+
+      const [balRes, sumRes, txRes] = await Promise.all([
+        fetch(`/api/users/${telegramId}/balance`),
+        fetch(`/api/users/${telegramId}/summary`),
+        fetch(`/api/users/${telegramId}/transactions?limit=15`),
+      ]);
+
+      if (!balRes.ok) {
+        document.getElementById("net-balance").textContent = "User not found";
+        document.getElementById("tx-list").textContent = "Send /start to the bot first.";
+        return;
+      }
+
+      const bal = await balRes.json();
+      const sum = await sumRes.json();
+      const txs = await txRes.json();
+
+      document.getElementById("net-balance").textContent = fmt(bal.balance, bal.currency);
+      document.getElementById("total-income").textContent = fmt(bal.income, bal.currency);
+      document.getElementById("total-expense").textContent = fmt(bal.expense, bal.currency);
+
+      const ctx = document.getElementById("cat-chart");
+      if (sum.expense_by_category.length === 0) {
+        ctx.style.display = "none";
+        document.getElementById("cat-empty").style.display = "block";
+      } else {
+        ctx.style.display = "block";
+        document.getElementById("cat-empty").style.display = "none";
+        if (chartInstance) chartInstance.destroy();
+        chartInstance = new Chart(ctx, {
+          type: "doughnut",
+          data: {
+            labels: sum.expense_by_category.map(c => c.category),
+            datasets: [{
+              data: sum.expense_by_category.map(c => Number(c.total)),
+              backgroundColor: ["#3b82f6", "#ef4444", "#f59e0b", "#10b981", "#8b5cf6", "#ec4899"],
+              borderWidth: 0
+            }]
+          },
+          options: { plugins: { legend: { position: "bottom", labels: { color: getComputedStyle(document.body).color } } } }
+        });
+      }
+
+      const listEl = document.getElementById("tx-list");
+      if (!txs.length) {
+        listEl.textContent = "No transactions yet.";
+        return;
+      }
+      listEl.innerHTML = txs.map(tx => {
+        const isInc = tx.type === "income";
+        const sign = isInc ? "+" : "-";
+        const cls = isInc ? "green" : "red";
+        const dateStr = new Date(tx.created_at).toLocaleDateString();
+        return `
+          <div class="tx-item">
+            <div>
+              <div class="tx-title">${tx.note || tx.category || "Transaction"}</div>
+              <div class="tx-sub">${tx.category || "Uncategorized"} • ${dateStr}</div>
+            </div>
+            <div class="tx-amt ${cls}">${sign}${fmt(tx.amount, bal.currency)}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function submitTx(e) {
+      e.preventDefault();
+      if (!telegramId) return;
+      const amount = document.getElementById("tx-amount").value;
+      const note = document.getElementById("tx-note").value.trim() || null;
+
+      const res = await fetch(`/api/users/${telegramId}/transactions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: txType, amount, note })
+      });
+      if (res.ok) {
+        document.getElementById("tx-amount").value = "";
+        document.getElementById("tx-note").value = "";
+        loadDashboard();
+      }
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>

@@ -5,6 +5,15 @@ from app.api.routes import router as api_router
 from app.bot.dispatcher import bot, dp
 from app.config import WEBHOOK_SECRET
 from app.database import init_db
+from pathlib import Path
+from fastapi.responses import HTMLResponse
+
+DASHBOARD_PATH = Path(__file__).resolve().parent / "templates" / "dashboard.html"
+
+
+@app.get("/dashboard", response_class=HTMLResponse)
+def dashboard_page():
+    return DASHBOARD_PATH.read_text(encoding="utf-8")
 
 
 @asynccontextmanager

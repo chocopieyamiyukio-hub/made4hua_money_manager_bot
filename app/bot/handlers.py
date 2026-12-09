@@ -12,6 +12,16 @@ from aiogram.types import (
     InlineKeyboardMarkup,
     Message,
 )
+
+from aiogram.types import (
+    BufferedInputFile,
+    CallbackQuery,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+    WebAppInfo,
+)
+
 from app import crud
 from app.bot.parser import parse_message
 from app.database import SessionLocal
@@ -236,6 +246,26 @@ async def cmd_export(message: Message) -> None:
     await message.answer_document(
         doc,
         caption=f"📊 Exported <b>{len(txs)}</b> transactions.",
+    )
+
+
+@router.message(Command("dashboard"))
+async def cmd_dashboard(message: Message) -> None:
+    keyboard = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="📊 Open Money Dashboard",
+                    web_app=WebAppInfo(
+                        url="https://made4huamoneymanagerbot.vercel.app/dashboard"
+                    ),
+                )
+            ]
+        ]
+    )
+    await message.answer(
+        "📱 Tap below to open your interactive Money Dashboard:",
+        reply_markup=keyboard,
     )
 
 
