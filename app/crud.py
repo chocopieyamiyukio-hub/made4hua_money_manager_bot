@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from decimal import Decimal
 from sqlalchemy import extract, func, or_, select
 from sqlalchemy.orm import Session, joinedload
@@ -6,20 +6,33 @@ from app.models import Category, Transaction, User
 
 KEYWORD_CATEGORY_MAP = {
     "expense": {
-        "Food": ["food", "lunch", "dinner", "breakfast", "coffee", "tea", "snack", "eat", "rice", "noodle", "cafe"],
-        "Transport": ["grab", "taxi", "bus", "fuel", "gas", "train", "uber", "parking", "ride"],
-        "Bills": ["bill", "wifi", "internet", "electric", "water", "rent", "phone", "topup"],
-        "Shopping": ["shop", "clothes", "shoes", "bag", "market", "buy", "order"],
-        "Health": ["medicine", "clinic", "hospital", "doctor", "pharmacy", "gym"],
+        "Food": [
+            "food", "lunch", "dinner", "breakfast", "coffee", "tea", "snack", "eat", "rice", "noodle", "cafe",
+            "ထမင်း", "ဟင်း", "ကော်ဖီ", "လက်ဖက်ရည်", "မုန့်", "စား", "သောက်", "နေ့လည်စာ", "ညစာ", "မနက်စာ",
+        ],
+        "Transport": [
+            "grab", "taxi", "bus", "fuel", "gas", "train", "uber", "parking", "ride",
+            "ကားခ", "တက္ကစီ", "ဘတ်စ်", "ဓာတ်ဆီ", "ဆီ", "ရထား", "လမ်းစရိတ်",
+        ],
+        "Bills": [
+            "bill", "wifi", "internet", "electric", "water", "rent", "phone", "topup",
+            "ဖုန်းဘေလ်", "ဘေလ်", "မီးခ", "ရေခ", "အိမ်လခ", "အင်တာနက်", "ဝိုင်ဖိုင်",
+        ],
+        "Shopping": [
+            "shop", "clothes", "shoes", "bag", "market", "buy", "order",
+            "ဈေး", "ဝယ်", "အဝတ်", "ဖိနပ်", "အိတ်", "အော်ဒါ",
+        ],
+        "Health": [
+            "medicine", "clinic", "hospital", "doctor", "pharmacy", "gym",
+            "ဆေး", "ဆေးခန်း", "ဆေးရုံ", "ဆရာဝန်",
+        ],
     },
     "income": {
-        "Salary": ["salary", "payroll", "wage", "monthly"],
-        "Freelance": ["freelance", "project", "client", "side"],
-        "Bonus": ["bonus", "tip", "gift", "reward"],
+        "Salary": ["salary", "payroll", "wage", "monthly", "လစာ"],
+        "Freelance": ["freelance", "project", "client", "side", "ပရောဂျက်", "အလုပ်"],
+        "Bonus": ["bonus", "tip", "gift", "reward", "ဘောနပ်စ်", "မုန့်ဖိုး", "လက်ဆောင်"],
     },
 }
-
-
 def get_or_create_user(
     db: Session,
     telegram_id: int,
@@ -217,3 +230,42 @@ def set_monthly_budget(db: Session, user_id: int, budget: Decimal | None) -> Use
     db.commit()
     db.refresh(user)
     return user
+
+
+def get_period_summary(db: Session, user_id: int, days: int = 1) -> dict:
+    now = datetime.now(timezone.utc)
+    if days == 1:
+        start_dt = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        label = "Today"
+    else:
+        start_dt = (now - timedelta(days=days - 1)).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+        label = f"Last {days} Days"
+
+    base_filter = [
+        Transaction.user_id == user_id,
+        Transaction.created_at >= start_dt,
+    ]
+
+    income = db.scalar(
+        select(func.coalesce(func.sum(Transaction.amount), Decimal("0.00"))).where(
+            *base_filter, Transaction.type == "income"
+        )
+    )
+    expense = db.scalar(
+        select(func.coalesce(func.sum(Transaction.amount), Decimal("0.00"))).where(
+            *base_filter, Transaction.type == "expense"
+        )
+    )
+    tx_count = db.scalar(
+        select(func.count(Transaction.id)).where(*base_filter)
+    )
+
+    return {
+        "label": label,
+        "income": income,
+        "expense": expense,
+        "balance": income - expense,
+        "count": tx_count or 0,
+    }

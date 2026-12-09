@@ -1,6 +1,8 @@
 import re
 from decimal import Decimal, InvalidOperation
 
+MYANMAR_DIGITS = str.maketrans("၀၁၂၃၄၅၆၇၈၉", "0123456789")
+
 QUICK_ENTRY_PATTERN = re.compile(
     r"^([+-])\s*(\d+(?:,\d{3})*(?:\.\d{1,2})?)([kmKM]?)(?:\s+(.*))?$"
 )
@@ -13,12 +15,16 @@ INCOME_KEYWORDS = {
     "got", "received", "receive", "earned", "earn", "income", "salary",
     "bonus", "refund", "won", "gift", "allowance", "freelance", "pocket money",
     "paid me", "tipped", "dividend",
+    "လစာ", "ဝင်ငွေ", "ရတယ်", "ရ", "ရရှိ", "ဘောနပ်စ်", "မုန့်ဖိုး", "လက်ဆောင်", "အမြတ်",
 }
 
 EXPENSE_KEYWORDS = {
     "spent", "spend", "paid", "pay", "bought", "buy", "cost", "used",
     "expense", "bill", "ordered", "order", "ate", "drank", "took",
     "lunch", "dinner", "breakfast", "coffee", "grab", "taxi", "bus", "rent",
+    "သုံး", "ပေး", "ဝယ်", "စား", "သောက်", "မှာ", "ကုန်", "ကျ",
+    "ထမင်း", "ဟင်း", "ကော်ဖီ", "လက်ဖက်ရည်", "မုန့်", "ကားခ", "တက္ကစီ",
+    "ဖုန်းဘေလ်", "ဘေလ်", "မီးခ", "ရေခ", "အိမ်လခ", "ဈေး", "ဆေး",
 }
 
 STOP_WORDS = {
@@ -26,6 +32,7 @@ STOP_WORDS = {
     "spent", "spend", "paid", "pay", "bought", "buy", "ordered", "order",
     "as", "for", "on", "in", "at", "to", "from", "a", "an", "the", "of",
     "mmk", "usd", "aed", "ks", "kyat", "kyats", "baht", "dollars",
+    "ကျပ်", "တယ်", "ပါ", "နှင့်", "နဲ့", "ကို", "က", "မှာ", "ဖို့",
 }
 
 
@@ -52,15 +59,23 @@ def _clean_note(text: str, amount_span: tuple[int, int]) -> str | None:
     return note[:255] if note else None
 
 
+def _contains_keyword(lower_text: str, keywords: set[str]) -> bool:
+    for kw in keywords:
+        if kw.isascii():
+            if re.search(rf"\b{re.escape(kw)}\b", lower_text):
+                return True
+        else:
+            if kw in lower_text:
+                return True
+    return False
+
+
 def parse_message(text: str) -> tuple[str, Decimal, str | None] | None:
-    """
-    Returns (tx_type, amount, note) or None if the message is not a transaction.
-    """
-    stripped = text.strip()
+    stripped = text.strip().translate(MYANMAR_DIGITS)
     if not stripped:
         return None
 
-    # 1. Quick entry: -5000 lunch, +300k salary
+    # 1. Quick entry: -5000 lunch, +300k salary, -၅၀၀၀ ကော်ဖီ
     quick = QUICK_ENTRY_PATTERN.match(stripped)
     if quick:
         sign, raw_num, suffix, note = quick.groups()
@@ -70,7 +85,7 @@ def parse_message(text: str) -> tuple[str, Decimal, str | None] | None:
         tx_type = "income" if sign == "+" else "expense"
         return tx_type, amount, (note.strip()[:255] if note and note.strip() else None)
 
-    # 2. Natural language entry: "I got 50000 as pocket money", "spent 8500 on grab"
+    # 2. Natural language entry (English or Myanmar)
     amount_match = AMOUNT_PATTERN.search(stripped)
     if not amount_match:
         return None
@@ -80,12 +95,8 @@ def parse_message(text: str) -> tuple[str, Decimal, str | None] | None:
         return None
 
     lower_text = stripped.lower()
-    is_income = any(
-        re.search(rf"\b{re.escape(kw)}\b", lower_text) for kw in INCOME_KEYWORDS
-    )
-    is_expense = any(
-        re.search(rf"\b{re.escape(kw)}\b", lower_text) for kw in EXPENSE_KEYWORDS
-    )
+    is_income = _contains_keyword(lower_text, INCOME_KEYWORDS)
+    is_expense = _contains_keyword(lower_text, EXPENSE_KEYWORDS)
 
     if is_income and not is_expense:
         tx_type = "income"

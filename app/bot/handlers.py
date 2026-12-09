@@ -133,6 +133,32 @@ async def cmd_month(message: Message) -> None:
 
     await message.answer("\n".join(lines))
 
+@router.message(Command("today"))
+async def cmd_today(message: Message) -> None:
+    with SessionLocal() as db:
+        user = crud.get_or_create_user(db, message.from_user.id)
+        data = crud.get_period_summary(db, user.id, days=1)
+
+    await message.answer(
+        f"📅 <b>{data['label']}'s Summary</b> ({data['count']} items)\n\n"
+        f"🟢 Income:  <b>{fmt_amount(data['income'], user.currency)}</b>\n"
+        f"🔴 Expense: <b>{fmt_amount(data['expense'], user.currency)}</b>\n"
+        f"💵 Net:     <b>{fmt_amount(data['balance'], user.currency)}</b>"
+    )
+
+
+@router.message(Command("week"))
+async def cmd_week(message: Message) -> None:
+    with SessionLocal() as db:
+        user = crud.get_or_create_user(db, message.from_user.id)
+        data = crud.get_period_summary(db, user.id, days=7)
+
+    await message.answer(
+        f"📆 <b>{data['label']} Summary</b> ({data['count']} items)\n\n"
+        f"🟢 Income:  <b>{fmt_amount(data['income'], user.currency)}</b>\n"
+        f"🔴 Expense: <b>{fmt_amount(data['expense'], user.currency)}</b>\n"
+        f"💵 Net:     <b>{fmt_amount(data['balance'], user.currency)}</b>"
+    )
 
 @router.message(Command("budget"))
 async def cmd_budget(message: Message) -> None:
