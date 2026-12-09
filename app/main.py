@@ -3,19 +3,13 @@ from aiogram.types import Update
 from fastapi import FastAPI, Header, HTTPException, Request
 from app.api.routes import router as api_router
 from app.bot.dispatcher import bot, dp
-from app.config import WEBHOOK_SECRET, WEBHOOK_URL
+from app.config import WEBHOOK_SECRET
 from app.database import init_db
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
-    if WEBHOOK_URL:
-        await bot.set_webhook(
-            url=f"{WEBHOOK_URL.rstrip('/')}/webhook",
-            secret_token=WEBHOOK_SECRET or None,
-            drop_pending_updates=True,
-        )
     yield
     await bot.session.close()
 
@@ -27,6 +21,11 @@ app = FastAPI(
 )
 
 app.include_router(api_router)
+
+
+@app.get("/")
+def root():
+    return {"message": "Money Management Bot API is running!"}
 
 
 @app.get("/health")
