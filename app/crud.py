@@ -2,37 +2,39 @@ from datetime import datetime, timezone, timedelta
 from decimal import Decimal
 from sqlalchemy import extract, func, or_, select
 from sqlalchemy.orm import Session, joinedload
-from app.models import Category, Transaction, User
+from app.models import Category, CategoryBudget, Transaction, User, UserPreference
 
 KEYWORD_CATEGORY_MAP = {
     "expense": {
         "Food": [
-            "food", "lunch", "dinner", "breakfast", "coffee", "tea", "snack", "eat", "rice", "noodle", "cafe",
-            "ထမင်း", "ဟင်း", "ကော်ဖီ", "လက်ဖက်ရည်", "မုန့်", "စား", "သောက်", "နေ့လည်စာ", "ညစာ", "မနက်စာ",
+            "food", "lunch", "dinner", "breakfast", "coffee", "tea", "snack", "eat", "rice", "noodle", "cafe", "restaurant",
+            "ထမင်း", "ဟင်း", "ကော်ဖီ", "လက်ဖက်ရည်", "မုန့်", "စား", "သောက်", "နေ့လည်စာ", "နေ့လယ်စာ", "ညစာ", "မနက်စာ", "အစား",
         ],
         "Transport": [
-            "grab", "taxi", "bus", "fuel", "gas", "train", "uber", "parking", "ride",
-            "ကားခ", "တက္ကစီ", "ဘတ်စ်", "ဓာတ်ဆီ", "ဆီ", "ရထား", "လမ်းစရိတ်",
+            "grab", "taxi", "bus", "fuel", "gas", "train", "uber", "parking", "ride", "transport",
+            "ကားခ", "စီးခ", "တက္ကစီ", "ဘတ်စ်", "ဓာတ်ဆီ", "ဆီ", "ရထား", "လမ်းစရိတ်", "လေယာဉ်",
         ],
         "Bills": [
-            "bill", "wifi", "internet", "electric", "water", "rent", "phone", "topup",
-            "ဖုန်းဘေလ်", "ဘေလ်", "မီးခ", "ရေခ", "အိမ်လခ", "အင်တာနက်", "ဝိုင်ဖိုင်",
+            "bill", "wifi", "wi-fi", "internet", "electric", "electricity", "water", "rent", "phone", "topup", "utility", "utilities",
+            "ဖုန်းဘေလ်", "ဘေလ်", "မီးခ", "မီတာ", "မီတာခ", "ရေခ", "အိမ်လခ", "အင်တာနက်", "ဝိုင်ဖိုင်",
         ],
         "Shopping": [
-            "shop", "clothes", "shoes", "bag", "market", "buy", "order",
-            "ဈေး", "ဝယ်", "အဝတ်", "ဖိနပ်", "အိတ်", "အော်ဒါ",
+            "shop", "shopping", "clothes", "shoes", "bag", "market", "supermarket", "mall", "buy", "order",
+            "ဈေး", "စျေး", "ဝယ်", "စူပါမားကတ်", "အဝတ်", "အင်္ကျီ", "ဖိနပ်", "အိတ်", "အော်ဒါ",
         ],
         "Health": [
-            "medicine", "clinic", "hospital", "doctor", "pharmacy", "gym",
-            "ဆေး", "ဆေးခန်း", "ဆေးရုံ", "ဆရာဝန်",
+            "medicine", "clinic", "hospital", "doctor", "pharmacy", "gym", "health",
+            "ဆေး", "ဆေးခန်း", "ဆေးရုံ", "ဆရာဝန်", "အားကစား", "ကျန်းမာရေး",
         ],
     },
     "income": {
         "Salary": ["salary", "payroll", "wage", "monthly", "လစာ"],
-        "Freelance": ["freelance", "project", "client", "side", "ပရောဂျက်", "အလုပ်"],
-        "Bonus": ["bonus", "tip", "gift", "reward", "ဘောနပ်စ်", "မုန့်ဖိုး", "လက်ဆောင်"],
+        "Freelance": ["freelance", "project", "client", "side", "invoice", "ပရောဂျက်", "အလုပ်", "အချိန်ပိုင်း"],
+        "Bonus": ["bonus", "tip", "gift", "reward", "ဘောနပ်စ်", "ဘောနပ်", "မုန့်ဖိုး", "လက်ဆောင်"],
     },
 }
+
+
 def get_or_create_user(
     db: Session,
     telegram_id: int,
@@ -50,6 +52,23 @@ def get_or_create_user(
         db.commit()
         db.refresh(user)
     return user
+
+
+def get_user_lang(db: Session, user_id: int) -> str:
+    pref = db.scalar(select(UserPreference).where(UserPreference.user_id == user_id))
+    return pref.lang if pref and pref.lang in ("my", "en") else "my"
+
+
+def set_user_lang(db: Session, user_id: int, lang: str) -> str:
+    normalized = "en" if lang.lower().strip() == "en" else "my"
+    pref = db.scalar(select(UserPreference).where(UserPreference.user_id == user_id))
+    if not pref:
+        pref = UserPreference(user_id=user_id, lang=normalized)
+        db.add(pref)
+    else:
+        pref.lang = normalized
+    db.commit()
+    return normalized
 
 
 def get_categories(db: Session, user_id: int, tx_type: str | None = None) -> list[Category]:
@@ -195,6 +214,154 @@ def get_monthly_summary(
     }
 
 
+def get_all_time_summary(db: Session, user_id: int) -> dict:
+    totals = get_balance(db, user_id)
+    cat_rows = db.execute(
+        select(
+            func.coalesce(Category.name, "Uncategorized").label("category"),
+            func.sum(Transaction.amount).label("total"),
+        )
+        .outerjoin(Category, Transaction.category_id == Category.id)
+        .where(Transaction.user_id == user_id, Transaction.type == "expense")
+        .group_by(Category.name)
+        .order_by(func.sum(Transaction.amount).desc())
+    ).all()
+
+    return {
+        "income": totals["income"],
+        "expense": totals["expense"],
+        "balance": totals["balance"],
+        "expense_by_category": [(row.category, row.total) for row in cat_rows],
+    }
+
+
+def get_weekly_cashflow(db: Session, user_id: int) -> list[dict]:
+    today = datetime.now(timezone.utc).date()
+    start_date = today - timedelta(days=6)
+    start_dt = datetime(start_date.year, start_date.month, start_date.day, tzinfo=timezone.utc)
+
+    txs = db.scalars(
+        select(Transaction).where(
+            Transaction.user_id == user_id,
+            Transaction.created_at >= start_dt,
+        )
+    ).all()
+
+    buckets: dict[str, dict[str, Decimal]] = {}
+    days_out: list[dict] = []
+    for offset in range(7):
+        d = start_date + timedelta(days=offset)
+        key = d.isoformat()
+        buckets[key] = {"income": Decimal("0.00"), "expense": Decimal("0.00")}
+        days_out.append({"date": key, "weekday": d.weekday()})
+
+    for tx in txs:
+        tx_dt = tx.created_at
+        if tx_dt.tzinfo is not None:
+            tx_date = tx_dt.astimezone(timezone.utc).date().isoformat()
+        else:
+            tx_date = tx_dt.date().isoformat()
+        if tx_date in buckets:
+            buckets[tx_date][tx.type] = buckets[tx_date].get(tx.type, Decimal("0.00")) + tx.amount
+
+    for item in days_out:
+        b = buckets[item["date"]]
+        item["income"] = b["income"]
+        item["expense"] = b["expense"]
+
+    return days_out
+
+
+def get_category_budgets(db: Session, user_id: int) -> dict[int, Decimal]:
+    rows = db.scalars(
+        select(CategoryBudget).where(CategoryBudget.user_id == user_id)
+    ).all()
+    return {row.category_id: row.monthly_limit for row in rows}
+
+
+def set_category_budget(
+    db: Session, user_id: int, category_id: int, monthly_limit: Decimal | None
+) -> CategoryBudget | None:
+    existing = db.scalar(
+        select(CategoryBudget).where(
+            CategoryBudget.user_id == user_id,
+            CategoryBudget.category_id == category_id,
+        )
+    )
+    if monthly_limit is None or monthly_limit <= 0:
+        if existing:
+            db.delete(existing)
+            db.commit()
+        return None
+
+    if existing:
+        existing.monthly_limit = monthly_limit
+        db.commit()
+        db.refresh(existing)
+        return existing
+
+    created = CategoryBudget(
+        user_id=user_id,
+        category_id=category_id,
+        monthly_limit=monthly_limit,
+    )
+    db.add(created)
+    db.commit()
+    db.refresh(created)
+    return created
+
+
+def get_budgets_overview(
+    db: Session, user: User, year: int | None = None, month: int | None = None
+) -> dict:
+    summary = get_monthly_summary(db, user.id, year=year, month=month)
+    spent_by_name = {name: total for name, total in summary["expense_by_category"]}
+    exp_categories = get_categories(db, user.id, "expense")
+    limits_by_cat_id = get_category_budgets(db, user.id)
+
+    category_items = []
+    sum_cat_limits = Decimal("0.00")
+    for cat in exp_categories:
+        spent = spent_by_name.get(cat.name, Decimal("0.00"))
+        limit_val = limits_by_cat_id.get(cat.id)
+        if limit_val and limit_val > 0:
+            sum_cat_limits += limit_val
+            pct = round(float((spent / limit_val) * Decimal("100")), 1)
+        else:
+            pct = None
+        category_items.append(
+            {
+                "category_id": cat.id,
+                "category": cat.name,
+                "spent": spent,
+                "monthly_limit": limit_val,
+                "percent": pct,
+            }
+        )
+
+    effective_overall = (
+        user.monthly_budget
+        if user.monthly_budget and user.monthly_budget > 0
+        else (sum_cat_limits if sum_cat_limits > 0 else None)
+    )
+    overall_pct = (
+        round(float((summary["expense"] / effective_overall) * Decimal("100")), 1)
+        if effective_overall and effective_overall > 0
+        else None
+    )
+
+    return {
+        "year": summary["year"],
+        "month": summary["month"],
+        "currency": user.currency,
+        "total_spent": summary["expense"],
+        "monthly_budget": effective_overall,
+        "explicit_monthly_budget": user.monthly_budget,
+        "budget_percent": overall_pct,
+        "categories": category_items,
+    }
+
+
 def get_recent_transactions(db: Session, user_id: int, limit: int = 10) -> list[Transaction]:
     stmt = (
         select(Transaction)
@@ -272,6 +439,7 @@ def set_user_currency(db: Session, user_id: int, currency: str) -> User | None:
     db.commit()
     db.refresh(user)
     return user
+
 
 def set_monthly_budget(db: Session, user_id: int, budget: Decimal | None) -> User | None:
     user = db.get(User, user_id)

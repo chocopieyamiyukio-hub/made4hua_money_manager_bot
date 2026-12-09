@@ -40,6 +40,7 @@ class TransactionOut(BaseModel):
 
 class BalanceOut(BaseModel):
     currency: str
+    lang: Literal["my", "en"] = "my"
     income: Decimal
     expense: Decimal
     balance: Decimal
@@ -51,9 +52,17 @@ class CategoryTotalOut(BaseModel):
     total: Decimal
 
 
+class DailyCashflowOut(BaseModel):
+    date: str
+    weekday: int
+    income: Decimal
+    expense: Decimal
+
+
 class MonthlySummaryOut(BaseModel):
     year: int
     month: int
+    period: Literal["month", "all"] = "month"
     currency: str
     income: Decimal
     expense: Decimal
@@ -61,14 +70,40 @@ class MonthlySummaryOut(BaseModel):
     monthly_budget: Decimal | None = None
     budget_percent: float | None = None
     expense_by_category: list[CategoryTotalOut]
+    weekly_cashflow: list[DailyCashflowOut] = []
+
+
+class CategoryBudgetItemOut(BaseModel):
+    category_id: int
+    category: str
+    spent: Decimal
+    monthly_limit: Decimal | None = None
+    percent: float | None = None
+
+
+class BudgetsOverviewOut(BaseModel):
+    year: int
+    month: int
+    currency: str
+    total_spent: Decimal
+    monthly_budget: Decimal | None = None
+    explicit_monthly_budget: Decimal | None = None
+    budget_percent: float | None = None
+    categories: list[CategoryBudgetItemOut]
+
+
+class CategoryBudgetUpdate(BaseModel):
+    monthly_limit: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
 
 
 class UserSettingsUpdate(BaseModel):
     currency: str | None = Field(default=None, min_length=1, max_length=10)
     monthly_budget: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+    lang: Literal["my", "en"] | None = None
 
 
 class UserSettingsOut(BaseModel):
     telegram_id: int
     currency: str
     monthly_budget: Decimal | None
+    lang: Literal["my", "en"] = "my"

@@ -21,16 +21,13 @@ DEFAULT_CATEGORIES = [
     ("Other Income", "income"),
 ]
 
-
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+_db_initialized = False
 
 
 def init_db() -> None:
+    global _db_initialized
+    if _db_initialized:
+        return
     Base.metadata.create_all(bind=engine)
 
     with SessionLocal() as db:
@@ -41,3 +38,13 @@ def init_db() -> None:
             for name, cat_type in DEFAULT_CATEGORIES:
                 db.add(Category(name=name, type=cat_type, user_id=None))
             db.commit()
+    _db_initialized = True
+
+
+def get_db():
+    init_db()
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()

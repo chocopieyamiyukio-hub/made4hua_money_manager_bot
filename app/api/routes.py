@@ -1,6 +1,8 @@
 import csv
 import io
+from datetime import datetime, timezone
 from decimal import Decimal
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
@@ -10,9 +12,13 @@ from app.database import get_db
 from app.models import Transaction, User
 from app.schemas import (
     BalanceOut,
+    BudgetsOverviewOut,
     CategoriesOut,
+    CategoryBudgetItemOut,
+    CategoryBudgetUpdate,
     CategoryOut,
     CategoryTotalOut,
+    DailyCashflowOut,
     MonthlySummaryOut,
     TransactionCreate,
     TransactionOut,
@@ -21,7 +27,7 @@ from app.schemas import (
     UserSettingsUpdate,
 )
 
-router = APIRouter(prefix="/api", tags=["Money Management"])
+router = APIRouter(prefix="/api", tags=["FinLedger Money Management"])
 
 
 def _get_user_or_404(db: Session, telegram_id: int) -> User:
@@ -50,8 +56,10 @@ def _serialize_tx(tx: Transaction) -> TransactionOut:
 def read_balance(telegram_id: int, db: Session = Depends(get_db)):
     user = _get_user_or_404(db, telegram_id)
     data = crud.get_balance(db, user.id)
+    lang = crud.get_user_lang(db, user.id)
     return BalanceOut(
         currency=user.currency,
+        lang=lang,
         monthly_budget=user.monthly_budget,
         **data,
     )
@@ -80,37 +88,104 @@ def read_monthly_summary(
     telegram_id: int,
     year: int | None = Query(default=None, ge=2000, le=2100),
     month: int | None = Query(default=None, ge=1, le=12),
+    period: Literal["month", "all"] = Query(default="month"),
     db: Session = Depends(get_db),
 ):
     user = _get_user_or_404(db, telegram_id)
-    summary = crud.get_monthly_summary(db, user.id, year=year, month=month)
+    weekly = crud.get_weekly_cashflow(db, user.id)
 
+    if period == "all":
+        now = datetime.now(timezone.utc)
+        summary = crud.get_all_time_summary(db, user.id)
+        summary_year = year or now.year
+        summary_month = month or now.month
+    else:
+        summary = crud.get_monthly_summary(db, user.id, year=year, month=month)
+        summary_year = summary["year"]
+        summary_month = summary["month"]
+
+    budgets_info = crud.get_budgets_overview(db, user, year=summary_year, month=summary_month)
+    effective_budget = budgets_info["monthly_budget"]
     budget_pct: float | None = None
-    if user.monthly_budget and user.monthly_budget > 0:
+    if effective_budget and effective_budget > 0:
         budget_pct = round(
-            float((summary["expense"] / user.monthly_budget) * Decimal("100")), 1
+            float((summary["expense"] / effective_budget) * Decimal("100")), 1
         )
 
     return MonthlySummaryOut(
-        year=summary["year"],
-        month=summary["month"],
+        year=summary_year,
+        month=summary_month,
+        period=period,
         currency=user.currency,
         income=summary["income"],
         expense=summary["expense"],
         balance=summary["balance"],
-        monthly_budget=user.monthly_budget,
+        monthly_budget=effective_budget,
         budget_percent=budget_pct,
         expense_by_category=[
             CategoryTotalOut(category=cat, total=total)
             for cat, total in summary["expense_by_category"]
         ],
+        weekly_cashflow=[DailyCashflowOut(**d) for d in weekly],
+    )
+
+
+@router.get("/users/{telegram_id}/budgets", response_model=BudgetsOverviewOut)
+def read_budgets(
+    telegram_id: int,
+    year: int | None = Query(default=None, ge=2000, le=2100),
+    month: int | None = Query(default=None, ge=1, le=12),
+    db: Session = Depends(get_db),
+):
+    user = _get_user_or_404(db, telegram_id)
+    data = crud.get_budgets_overview(db, user, year=year, month=month)
+    return BudgetsOverviewOut(
+        year=data["year"],
+        month=data["month"],
+        currency=data["currency"],
+        total_spent=data["total_spent"],
+        monthly_budget=data["monthly_budget"],
+        explicit_monthly_budget=data["explicit_monthly_budget"],
+        budget_percent=data["budget_percent"],
+        categories=[CategoryBudgetItemOut(**item) for item in data["categories"]],
+    )
+
+
+@router.put("/users/{telegram_id}/budgets/{category_id}", response_model=BudgetsOverviewOut)
+def upsert_category_budget(
+    telegram_id: int,
+    category_id: int,
+    payload: CategoryBudgetUpdate,
+    db: Session = Depends(get_db),
+):
+    user = _get_user_or_404(db, telegram_id)
+    cat = crud.get_valid_category(db, user.id, category_id, expected_type="expense")
+    if not cat:
+        raise HTTPException(status_code=400, detail="Invalid expense category.")
+
+    limit_val = (
+        None
+        if payload.monthly_limit is None or payload.monthly_limit == 0
+        else payload.monthly_limit
+    )
+    crud.set_category_budget(db, user.id, category_id, limit_val)
+    data = crud.get_budgets_overview(db, user)
+    return BudgetsOverviewOut(
+        year=data["year"],
+        month=data["month"],
+        currency=data["currency"],
+        total_spent=data["total_spent"],
+        monthly_budget=data["monthly_budget"],
+        explicit_monthly_budget=data["explicit_monthly_budget"],
+        budget_percent=data["budget_percent"],
+        categories=[CategoryBudgetItemOut(**item) for item in data["categories"]],
     )
 
 
 @router.get("/users/{telegram_id}/transactions", response_model=list[TransactionOut])
 def read_transactions(
     telegram_id: int,
-    limit: int = Query(default=50, ge=1, le=500),
+    limit: int = Query(default=100, ge=1, le=500),
     db: Session = Depends(get_db),
 ):
     user = _get_user_or_404(db, telegram_id)
@@ -196,10 +271,12 @@ def remove_transaction(
 @router.get("/users/{telegram_id}/settings", response_model=UserSettingsOut)
 def read_user_settings(telegram_id: int, db: Session = Depends(get_db)):
     user = _get_user_or_404(db, telegram_id)
+    lang = crud.get_user_lang(db, user.id)
     return UserSettingsOut(
         telegram_id=user.telegram_id,
         currency=user.currency,
         monthly_budget=user.monthly_budget,
+        lang=lang,
     )
 
 
@@ -226,10 +303,15 @@ def update_user_settings(
         )
         user = crud.set_monthly_budget(db, user.id, new_budget) or user
 
+    lang = crud.get_user_lang(db, user.id)
+    if "lang" in fields_set and payload.lang in ("my", "en"):
+        lang = crud.set_user_lang(db, user.id, payload.lang)
+
     return UserSettingsOut(
         telegram_id=user.telegram_id,
         currency=user.currency,
         monthly_budget=user.monthly_budget,
+        lang=lang,
     )
 
 
@@ -245,16 +327,16 @@ def export_transactions_csv(telegram_id: int, db: Session = Depends(get_db)):
         writer.writerow([
             tx.id,
             tx.created_at.strftime("%Y-%m-%d %H:%M:%S"),
-            tx.type,
+            tx.type.upper(),
             tx.category.name if tx.category else "Uncategorized",
             f"{tx.amount:.2f}",
             user.currency,
             tx.note or "",
         ])
 
-    buffer.seek(0)
+    csv_bytes = ("\ufeff" + buffer.getvalue()).encode("utf-8")
     return StreamingResponse(
-        iter([buffer.getvalue()]),
-        media_type="text/csv",
-        headers={"Content-Disposition": "attachment; filename=transactions.csv"},
+        iter([csv_bytes]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": "attachment; filename=finledger-statement.csv"},
     )

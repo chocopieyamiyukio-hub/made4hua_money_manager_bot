@@ -14,17 +14,26 @@ AMOUNT_PATTERN = re.compile(
 INCOME_KEYWORDS = {
     "got", "received", "receive", "earned", "earn", "income", "salary",
     "bonus", "refund", "won", "gift", "allowance", "freelance", "pocket money",
-    "paid me", "tipped", "dividend",
-    "လစာ", "ဝင်ငွေ", "ရတယ်", "ရ", "ရရှိ", "ဘောနပ်စ်", "မုန့်ဖိုး", "လက်ဆောင်", "အမြတ်",
+    "paid me", "tipped", "dividend", "deposit", "invoice",
+    "လစာ", "ဝင်ငွေ", "ရတယ်", "ရ", "ရရှိ", "ရငွေ", "ဘောနပ်စ်", "ဘောနပ်",
+    "မုန့်ဖိုး", "လက်ဆောင်", "အမြတ်", "အချိန်ပိုင်း",
 }
 
 EXPENSE_KEYWORDS = {
     "spent", "spend", "paid", "pay", "bought", "buy", "cost", "used",
     "expense", "bill", "ordered", "order", "ate", "drank", "took",
-    "lunch", "dinner", "breakfast", "coffee", "grab", "taxi", "bus", "rent",
+    "lunch", "dinner", "breakfast", "coffee", "tea", "cafe", "food", "snack",
+    "rice", "noodle", "restaurant", "grab", "taxi", "bus", "uber", "fuel",
+    "gas", "ride", "parking", "transport", "rent", "wifi", "wi-fi", "internet",
+    "electric", "electricity", "water", "phone", "topup", "utility", "utilities",
+    "shop", "shopping", "market", "supermarket", "mall", "clothes", "shoes",
+    "medicine", "clinic", "hospital", "doctor", "pharmacy", "gym",
     "သုံး", "ပေး", "ဝယ်", "စား", "သောက်", "မှာ", "ကုန်", "ကျ",
-    "ထမင်း", "ဟင်း", "ကော်ဖီ", "လက်ဖက်ရည်", "မုန့်", "ကားခ", "တက္ကစီ",
-    "ဖုန်းဘေလ်", "ဘေလ်", "မီးခ", "ရေခ", "အိမ်လခ", "ဈေး", "ဆေး",
+    "ထမင်း", "ဟင်း", "ကော်ဖီ", "လက်ဖက်ရည်", "မုန့်", "မနက်စာ", "နေ့လည်စာ",
+    "နေ့လယ်စာ", "ညစာ", "အစား", "ကားခ", "စီးခ", "တက္ကစီ", "ဘတ်စ်", "ဓာတ်ဆီ",
+    "ဆီ", "ရထား", "လမ်းစရိတ်", "ဖုန်းဘေလ်", "ဘေလ်", "မီးခ", "မီတာ", "မီတာခ",
+    "ရေခ", "အိမ်လခ", "အင်တာနက်", "ဝိုင်ဖိုင်", "ဈေး", "စျေး", "စူပါမားကတ်",
+    "အဝတ်", "အင်္ကျီ", "ဖိနပ်", "ဆေး", "ဆေးခန်း", "ဆေးရုံ", "အားကစား",
 }
 
 STOP_WORDS = {
@@ -32,7 +41,7 @@ STOP_WORDS = {
     "spent", "spend", "paid", "pay", "bought", "buy", "ordered", "order",
     "as", "for", "on", "in", "at", "to", "from", "a", "an", "the", "of",
     "mmk", "usd", "aed", "ks", "kyat", "kyats", "baht", "dollars",
-    "ကျပ်", "တယ်", "ပါ", "နှင့်", "နဲ့", "ကို", "က", "မှာ", "ဖို့",
+    "ကျပ်", "တယ်", "ပါ", "နှင့်", "နဲ့", "ကို", "က", "မှာ", "ဖို့", "ရတယ်",
 }
 
 
@@ -44,7 +53,7 @@ def _to_decimal(raw_number: str, suffix: str) -> Decimal | None:
             value *= Decimal("1000")
         elif suffix_lower == "m":
             value *= Decimal("1000000")
-        if value <= 0:
+        if value <= 0 or value >= Decimal("10000000000"):
             return None
         return value.quantize(Decimal("0.01"))
     except InvalidOperation:
@@ -53,7 +62,8 @@ def _to_decimal(raw_number: str, suffix: str) -> Decimal | None:
 
 def _clean_note(text: str, amount_span: tuple[int, int]) -> str | None:
     without_amount = (text[: amount_span[0]] + " " + text[amount_span[1] :]).strip()
-    tokens = re.findall(r"[A-Za-z0-9\u1000-\u109F'-]+", without_amount)
+    without_sign = re.sub(r"^[+-]\s*", "", without_amount)
+    tokens = re.findall(r"[A-Za-z0-9\u1000-\u109F'-]+", without_sign)
     filtered = [t for t in tokens if t.lower() not in STOP_WORDS]
     note = " ".join(filtered).strip()
     return note[:255] if note else None
@@ -72,10 +82,10 @@ def _contains_keyword(lower_text: str, keywords: set[str]) -> bool:
 
 def parse_message(text: str) -> tuple[str, Decimal, str | None] | None:
     stripped = text.strip().translate(MYANMAR_DIGITS)
-    if not stripped:
+    if not stripped or stripped.startswith("/"):
         return None
 
-    # 1. Quick entry: -5000 lunch, +300k salary, -၅၀၀၀ ကော်ဖီ
+    # 1. Quick sign-first entry: -5000 lunch, +300k salary, -၅၀၀၀ ကော်ဖီ
     quick = QUICK_ENTRY_PATTERN.match(stripped)
     if quick:
         sign, raw_num, suffix, note = quick.groups()
@@ -85,7 +95,14 @@ def parse_message(text: str) -> tuple[str, Decimal, str | None] | None:
         tx_type = "income" if sign == "+" else "expense"
         return tx_type, amount, (note.strip()[:255] if note and note.strip() else None)
 
-    # 2. Natural language entry (English or Myanmar)
+    # 2. Sign + label + amount (e.g. "+လစာ ၃၀၀၀၀၀", "+Freelance 150000", "-ကော်ဖီ ၄၅၀၀")
+    explicit_sign: str | None = None
+    if stripped.startswith("+"):
+        explicit_sign = "income"
+    elif stripped.startswith("-"):
+        explicit_sign = "expense"
+
+    # 3. Natural language entry (Myanmar or English)
     amount_match = AMOUNT_PATTERN.search(stripped)
     if not amount_match:
         return None
@@ -94,7 +111,12 @@ def parse_message(text: str) -> tuple[str, Decimal, str | None] | None:
     if amount is None:
         return None
 
+    note = _clean_note(stripped, amount_match.span())
     lower_text = stripped.lower()
+
+    if explicit_sign:
+        return explicit_sign, amount, note
+
     is_income = _contains_keyword(lower_text, INCOME_KEYWORDS)
     is_expense = _contains_keyword(lower_text, EXPENSE_KEYWORDS)
 
@@ -102,8 +124,10 @@ def parse_message(text: str) -> tuple[str, Decimal, str | None] | None:
         tx_type = "income"
     elif is_expense:
         tx_type = "expense"
+    elif note:
+        # Concise "<merchant/item> <amount>" shorthand (e.g. "မုန့်ဟင်းခါး 3000", "Noodles 4500")
+        tx_type = "expense"
     else:
         return None
 
-    note = _clean_note(stripped, amount_match.span())
     return tx_type, amount, note
