@@ -15,7 +15,7 @@ INCOME_KEYWORDS = {
     "got", "received", "receive", "earned", "earn", "income", "salary",
     "bonus", "refund", "won", "gift", "allowance", "freelance", "pocket money",
     "paid me", "tipped", "dividend", "deposit", "invoice",
-    "လစာ", "ဝင်ငွေ", "ရတယ်", "ရ", "ရရှိ", "ရငွေ", "ဘောနပ်စ်", "ဘောနပ်",
+    "လစာ", "ဝင်ငွေ", "ရတယ်", "ရရှိ", "ရငွေ", "ရတာ", "ဘောနပ်စ်", "ဘောနပ်",
     "မုန့်ဖိုး", "လက်ဆောင်", "အမြတ်", "အချိန်ပိုင်း",
 }
 
@@ -34,7 +34,7 @@ EXPENSE_KEYWORDS = {
     "shop", "shopping", "market", "supermarket", "mall", "clothes", "shoes",
     "medicine", "clinic", "hospital", "doctor", "pharmacy", "gym",
     "သုံး", "ပေး", "ဝယ်", "စား", "သောက်", "မှာ", "ကုန်", "ကျ",
-    "ထမင်း", "ဟင်း", "ကော်ဖီ", "လက်ဖက်ရည်", "မုန့်", "မနက်စာ", "နေ့လည်စာ",
+    "ထမင်း", "ဟင်း", "ကော်ဖီ", "လက်ဖက်ရည်", "မနက်စာ", "နေ့လည်စာ",
     "နေ့လယ်စာ", "ညစာ", "အစား", "ကားခ", "စီးခ", "တက္ကစီ", "ဘတ်စ်", "ဓာတ်ဆီ",
     "ဆီ", "ရထား", "လမ်းစရိတ်", "ဖုန်းဘေလ်", "ဘေလ်", "မီးခ", "မီတာ", "မီတာခ",
     "ရေခ", "အိမ်လခ", "အင်တာနက်", "ဝိုင်ဖိုင်", "ဈေး", "စျေး", "စူပါမားကတ်",
@@ -131,7 +131,11 @@ def parse_message(text: str) -> tuple[str, Decimal, str | None] | None:
     is_income = _contains_keyword(lower_text, INCOME_KEYWORDS)
     is_expense = _contains_keyword(lower_text, EXPENSE_KEYWORDS)
 
-    if is_income and not is_expense:
+    # Myanmar compound words can contain an expense keyword as a substring.
+    # For example, "မုန့်ဖိုးရတာ" (received pocket money) contains "မုန့်",
+    # but it is income. Income phrases therefore take precedence when both
+    # signals are present; explicit +/- entries were handled above.
+    if is_income:
         tx_type = "income"
     elif is_expense:
         tx_type = "expense"
