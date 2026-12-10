@@ -4,3 +4,4 @@ sqlalchemy
 psycopg[binary]
 aiogram
 python-dotenv
+resvg-py

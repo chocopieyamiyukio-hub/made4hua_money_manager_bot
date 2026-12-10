@@ -11,6 +11,7 @@ from aiogram.types import (
     CallbackQuery,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    InputMediaPhoto,
     KeyboardButton,
     Message,
     ReplyKeyboardMarkup,
@@ -18,6 +19,15 @@ from aiogram.types import (
 )
 
 from app import crud
+from app.bot.card_renderer import (
+    render_balance_card,
+    render_budget_card,
+    render_ledger_card,
+    render_monthly_summary_card,
+    render_period_card,
+    render_receipt_card,
+    render_savings_card,
+)
 from app.bot.parser import AMOUNT_PATTERN, MYANMAR_DIGITS, _to_decimal, parse_message
 from app.config import WEBHOOK_URL, to_local_dt
 from app.database import SessionLocal, init_db
@@ -218,7 +228,7 @@ def open_db():
         yield db
 
 
-def fmt_amount(amount: Decimal, currency: str, lang: str = "my") -> str:
+def fmt_amount_plain(amount: Decimal, currency: str, lang: str = "my") -> str:
     cur = currency.upper()
     if cur == "MMK" and amount == amount.to_integral_value():
         num_str = f"{int(amount):,}"
@@ -227,13 +237,37 @@ def fmt_amount(amount: Decimal, currency: str, lang: str = "my") -> str:
 
     if cur == "MMK" and lang == "my":
         return f"{num_str} ကျပ်"
-    return f"{num_str} {escape(cur)}"
+    return f"{num_str} {cur}"
+
+
+def fmt_amount(amount: Decimal, currency: str, lang: str = "my") -> str:
+    return escape(fmt_amount_plain(amount, currency, lang))
+
+
+def cat_label_plain(name: str | None, lang: str = "my") -> str:
+    key = name or "Uncategorized"
+    mapping = CATEGORY_LABELS.get(lang, CATEGORY_LABELS["my"])
+    return mapping.get(key, key)
 
 
 def cat_label(name: str | None, lang: str = "my") -> str:
-    key = name or "Uncategorized"
-    mapping = CATEGORY_LABELS.get(lang, CATEGORY_LABELS["my"])
-    return escape(mapping.get(key, key))
+    return escape(cat_label_plain(name, lang))
+
+
+async def _send_card_or_text(
+    message: Message,
+    png_bytes: bytes | None,
+    fallback_html: str,
+    reply_markup=None,
+) -> None:
+    if png_bytes:
+        try:
+            photo = BufferedInputFile(png_bytes, filename="piggybank-card.png")
+            await message.answer_photo(photo, reply_markup=reply_markup)
+            return
+        except Exception:
+            pass
+    await message.answer(fallback_html, reply_markup=reply_markup)
 
 
 def build_progress_bar(pct: Decimal, width: int = 10) -> str:
@@ -431,16 +465,28 @@ async def cmd_balance(message: Message) -> None:
         data = crud.get_balance(db, user.id)
 
     d = BOT_TEXT[lang]
+    cur = user.currency
     net = data["balance"]
     sign = "+" if net > 0 else ""
-    await message.answer(
+    fallback = (
         f"<b>{d['balance_title']}</b>\n\n"
-        f"{d['net_balance']}\n<b>{sign}{fmt_amount(net, user.currency, lang)}</b>\n"
-        f"{d['total_savings']}: <b>{fmt_amount(data['savings'], user.currency, lang)}</b>\n\n"
-        f"{d['total_income']}:  <code>+{fmt_amount(data['income'], user.currency, lang)}</code>\n"
-        f"{d['total_expense']}: <code>-{fmt_amount(data['expense'], user.currency, lang)}</code>",
-        reply_markup=build_mini_app_keyboard(lang),
+        f"{d['net_balance']}\n<b>{sign}{fmt_amount(net, cur, lang)}</b>\n"
+        f"{d['total_savings']}: <b>{fmt_amount(data['savings'], cur, lang)}</b>\n\n"
+        f"{d['total_income']}:  <code>+{fmt_amount(data['income'], cur, lang)}</code>\n"
+        f"{d['total_expense']}: <code>-{fmt_amount(data['expense'], cur, lang)}</code>"
     )
+    png = render_balance_card(
+        title=d["balance_title"],
+        balance_lbl=d["net_balance"],
+        balance_val=f"{sign}{fmt_amount_plain(net, cur, lang)}",
+        savings_lbl=d["total_savings"],
+        savings_val=fmt_amount_plain(data["savings"], cur, lang),
+        income_lbl=d["total_income"],
+        income_val=f"+{fmt_amount_plain(data['income'], cur, lang)}",
+        expense_lbl=d["total_expense"],
+        expense_val=f"-{fmt_amount_plain(data['expense'], cur, lang)}",
+    )
+    await _send_card_or_text(message, png, fallback, reply_markup=build_mini_app_keyboard(lang))
 
 
 @router.message(Command("today"))
@@ -451,12 +497,24 @@ async def cmd_today(message: Message) -> None:
         data = crud.get_period_summary(db, user.id, days=1)
 
     d = BOT_TEXT[lang]
-    await message.answer(
+    cur = user.currency
+    fallback = (
         f"<b>{d['today_title']}</b>  <i>({data['count']} {d['entries_unit']})</i>\n\n"
-        f"+ <code>{fmt_amount(data['income'], user.currency, lang)}</code>\n"
-        f"- <code>{fmt_amount(data['expense'], user.currency, lang)}</code>\n"
-        f"<b>{fmt_amount(data['balance'], user.currency, lang)}</b>"
+        f"+ <code>{fmt_amount(data['income'], cur, lang)}</code>\n"
+        f"- <code>{fmt_amount(data['expense'], cur, lang)}</code>\n"
+        f"<b>{fmt_amount(data['balance'], cur, lang)}</b>"
     )
+    png = render_period_card(
+        title=d["today_title"],
+        subtitle=f"{data['count']} {d['entries_unit']}",
+        income_lbl=d["total_income"],
+        income_val=f"+{fmt_amount_plain(data['income'], cur, lang)}",
+        expense_lbl=d["total_expense"],
+        expense_val=f"-{fmt_amount_plain(data['expense'], cur, lang)}",
+        balance_lbl=d["net_balance"],
+        balance_val=fmt_amount_plain(data["balance"], cur, lang),
+    )
+    await _send_card_or_text(message, png, fallback)
 
 
 @router.message(Command("week"))
@@ -467,12 +525,24 @@ async def cmd_week(message: Message) -> None:
         data = crud.get_period_summary(db, user.id, days=7)
 
     d = BOT_TEXT[lang]
-    await message.answer(
+    cur = user.currency
+    fallback = (
         f"<b>{d['week_title']}</b>  <i>({data['count']} {d['entries_unit']})</i>\n\n"
-        f"+ <code>{fmt_amount(data['income'], user.currency, lang)}</code>\n"
-        f"- <code>{fmt_amount(data['expense'], user.currency, lang)}</code>\n"
-        f"<b>{fmt_amount(data['balance'], user.currency, lang)}</b>"
+        f"+ <code>{fmt_amount(data['income'], cur, lang)}</code>\n"
+        f"- <code>{fmt_amount(data['expense'], cur, lang)}</code>\n"
+        f"<b>{fmt_amount(data['balance'], cur, lang)}</b>"
     )
+    png = render_period_card(
+        title=d["week_title"],
+        subtitle=f"{data['count']} {d['entries_unit']}",
+        income_lbl=d["total_income"],
+        income_val=f"+{fmt_amount_plain(data['income'], cur, lang)}",
+        expense_lbl=d["total_expense"],
+        expense_val=f"-{fmt_amount_plain(data['expense'], cur, lang)}",
+        balance_lbl=d["net_balance"],
+        balance_val=fmt_amount_plain(data["balance"], cur, lang),
+    )
+    await _send_card_or_text(message, png, fallback)
 
 
 @router.message(Command("month", "summary"))
@@ -485,8 +555,9 @@ async def cmd_month(message: Message) -> None:
 
     d = BOT_TEXT[lang]
     cur = user.currency
+    period_str = f"{summary['year']}-{summary['month']:02d}"
     lines = [
-        f"<b>{d['summary_title']} · {summary['year']}-{summary['month']:02d}</b>\n",
+        f"<b>{d['summary_title']} · {period_str}</b>\n",
         f"{d['monthly_income']}:  <code>+{fmt_amount(summary['income'], cur, lang)}</code>",
         f"{d['monthly_expense']}: <code>-{fmt_amount(summary['expense'], cur, lang)}</code>",
         f"{d['monthly_savings']}: <code>{fmt_amount(summary['savings'], cur, lang)}</code>",
@@ -494,6 +565,7 @@ async def cmd_month(message: Message) -> None:
     ]
 
     eff_budget = budgets_info["monthly_budget"]
+    budget_card_sec = None
     if eff_budget and eff_budget > 0:
         pct = (summary["expense"] / eff_budget) * Decimal("100")
         bar = build_progress_bar(pct)
@@ -510,7 +582,15 @@ async def cmd_month(message: Message) -> None:
                 f"<i>{fmt_amount(summary['expense'], cur, lang)} / {fmt_amount(eff_budget, cur, lang)}</i>",
             ]
         )
+        budget_card_sec = {
+            "title": d["budget_title"],
+            "tag": tag,
+            "pct": pct,
+            "spent_val": fmt_amount_plain(summary["expense"], cur, lang),
+            "limit_val": fmt_amount_plain(eff_budget, cur, lang),
+        }
 
+    cat_card_rows: list[tuple[str, str, str]] = []
     if summary["expense_by_category"]:
         lines.append(f"\n<b>{d['cat_spending_head']}</b>")
         total_exp = summary["expense"] or Decimal("1")
@@ -523,10 +603,35 @@ async def cmd_month(message: Message) -> None:
             lines.append(
                 f"· {cat_label(cat_name, lang)} — <b>{fmt_amount(total, cur, lang)}</b> <i>({share:.0f}%)</i>"
             )
+            cat_card_rows.append(
+                (
+                    cat_label_plain(cat_name, lang),
+                    fmt_amount_plain(total, cur, lang),
+                    f"{share:.0f}%",
+                )
+            )
     else:
         lines.append(f"\n<i>{d['no_expense_month']}</i>")
 
-    await message.answer(
+    png = render_monthly_summary_card(
+        title=d["summary_title"],
+        period_str=period_str,
+        income_lbl=d["monthly_income"],
+        income_val=f"+{fmt_amount_plain(summary['income'], cur, lang)}",
+        expense_lbl=d["monthly_expense"],
+        expense_val=f"-{fmt_amount_plain(summary['expense'], cur, lang)}",
+        savings_lbl=d["monthly_savings"],
+        savings_val=fmt_amount_plain(summary["savings"], cur, lang),
+        balance_lbl=d["net_balance"],
+        balance_val=fmt_amount_plain(summary["balance"], cur, lang),
+        budget_section=budget_card_sec,
+        cat_head=d["cat_spending_head"],
+        categories=cat_card_rows,
+        no_expense_text=d["no_expense_month"],
+    )
+    await _send_card_or_text(
+        message,
+        png,
         "\n".join(lines),
         reply_markup=build_mini_app_keyboard(lang),
     )
@@ -554,16 +659,15 @@ async def cmd_budget(message: Message) -> None:
                 return
 
             lines = [f"<b>{d['budget_title']}</b>\n"]
+            overall_card = None
             if eff_budget and eff_budget > 0:
                 spent = info["total_spent"]
                 pct = (spent / eff_budget) * Decimal("100")
                 bar = build_progress_bar(pct)
                 diff = eff_budget - spent
-                diff_line = (
-                    f"{d['remaining_lbl']}: <b>{fmt_amount(diff, user.currency, lang)}</b>"
-                    if diff >= 0
-                    else f"{d['over_lbl']}: <b>{fmt_amount(abs(diff), user.currency, lang)}</b>"
-                )
+                diff_lbl = d["remaining_lbl"] if diff >= 0 else d["over_lbl"]
+                diff_val_plain = fmt_amount_plain(abs(diff), user.currency, lang)
+                diff_line = f"{diff_lbl}: <b>{escape(diff_val_plain)}</b>"
                 lines.extend(
                     [
                         f"<code>{bar}</code>",
@@ -571,24 +675,50 @@ async def cmd_budget(message: Message) -> None:
                         diff_line,
                     ]
                 )
+                overall_card = {
+                    "pct": pct,
+                    "spent_lbl": d["spent_lbl"],
+                    "spent_val": fmt_amount_plain(spent, user.currency, lang),
+                    "limit_val": fmt_amount_plain(eff_budget, user.currency, lang),
+                    "diff_lbl": diff_lbl,
+                    "diff_val": diff_val_plain,
+                }
 
+            cat_cards = []
             if cat_with_limits:
                 lines.append("")
                 for item in cat_with_limits:
                     c_spent = item["spent"]
                     c_lim = item["monthly_limit"]
                     c_pct = (c_spent / c_lim) * Decimal("100")
-                    flag = (
-                        f" · <i>{d['exceeded_tag']}</i>"
+                    raw_flag = (
+                        d["exceeded_tag"]
                         if c_spent > c_lim
-                        else (f" · <i>{d['warn80_tag']}</i>" if c_pct >= 80 else "")
+                        else (d["warn80_tag"] if c_pct >= 80 else "")
                     )
+                    flag = f" · <i>{raw_flag}</i>" if raw_flag else ""
                     lines.append(
                         f"· <b>{cat_label(item['category'], lang)}</b>{flag}\n"
                         f"  <code>{fmt_amount(c_spent, user.currency, lang)} / {fmt_amount(c_lim, user.currency, lang)} ({c_pct:.0f}%)</code>"
                     )
+                    cat_cards.append(
+                        {
+                            "name": cat_label_plain(item["category"], lang),
+                            "flag": raw_flag,
+                            "spent_val": fmt_amount_plain(c_spent, user.currency, lang),
+                            "limit_val": fmt_amount_plain(c_lim, user.currency, lang),
+                            "pct": c_pct,
+                        }
+                    )
 
-            await message.answer(
+            png = render_budget_card(
+                title=d["budget_title"],
+                overall=overall_card,
+                categories=cat_cards,
+            )
+            await _send_card_or_text(
+                message,
+                png,
                 "\n".join(lines),
                 reply_markup=build_mini_app_keyboard(lang),
             )
@@ -695,17 +825,28 @@ async def cmd_history(message: Message) -> None:
         return
 
     rows = []
+    card_rows = []
     for tx in txs:
         sign = "+" if tx.type == "income" else "-"
         cat_name = tx.category.name if tx.category else "Uncategorized"
         date_str = to_local_dt(tx.created_at).strftime("%b %d, %H:%M")
-        desc = escape(tx.note) if tx.note else cat_label(cat_name, lang)
+        desc_plain = tx.note if tx.note else cat_label_plain(cat_name, lang)
         rows.append(
-            f"<b>{desc}</b>  ·  <code>{sign}{fmt_amount(tx.amount, user.currency, lang)}</code>\n"
+            f"<b>{escape(desc_plain)}</b>  ·  <code>{sign}{fmt_amount(tx.amount, user.currency, lang)}</code>\n"
             f"<i>{cat_label(cat_name, lang)} · {date_str}</i>"
         )
+        card_rows.append(
+            {
+                "desc": desc_plain,
+                "amount_val": f"{sign}{fmt_amount_plain(tx.amount, user.currency, lang)}",
+                "meta": f"{cat_label_plain(cat_name, lang)} · {date_str}",
+            }
+        )
 
-    await message.answer(
+    png = render_ledger_card(title=d["ledger_title"], rows=card_rows)
+    await _send_card_or_text(
+        message,
+        png,
         f"<b>{d['ledger_title']}</b>\n\n" + "\n\n".join(rows),
         reply_markup=build_mini_app_keyboard(lang),
     )
@@ -860,6 +1001,7 @@ async def cmd_savings(message: Message) -> None:
         f"{d['net_balance']}: <b>{fmt_amount(overview['spendable_balance'], cur, lang)}</b>",
         "",
     ]
+    goal_card_items = []
     for g in overview["goals"]:
         g_name = escape(g["name"])
         g_saved = g["saved_amount"]
@@ -872,12 +1014,38 @@ async def cmd_savings(message: Message) -> None:
                 f"  <code>{bar}</code>\n"
                 f"  <code>{fmt_amount(g_saved, cur, lang)} / {fmt_amount(g_target, cur, lang)}</code>"
             )
+            goal_card_items.append(
+                {
+                    "name": g["name"],
+                    "saved_val": fmt_amount_plain(g_saved, cur, lang),
+                    "target_val": fmt_amount_plain(g_target, cur, lang),
+                    "pct": pct,
+                }
+            )
         else:
             lines.append(
                 f"· <b>{g_name}</b> — <b>{fmt_amount(g_saved, cur, lang)}</b>"
             )
+            goal_card_items.append(
+                {
+                    "name": g["name"],
+                    "saved_val": fmt_amount_plain(g_saved, cur, lang),
+                    "target_val": None,
+                    "pct": Decimal("0"),
+                }
+            )
 
-    await message.answer(
+    png = render_savings_card(
+        title=d["savings_title"],
+        total_saved_lbl=d["total_savings"],
+        total_saved_val=fmt_amount_plain(overview["total_saved"], cur, lang),
+        balance_lbl=d["net_balance"],
+        balance_val=fmt_amount_plain(overview["spendable_balance"], cur, lang),
+        goals=goal_card_items,
+    )
+    await _send_card_or_text(
+        message,
+        png,
         "\n".join(lines),
         reply_markup=build_mini_app_keyboard(lang),
     )
@@ -910,12 +1078,34 @@ async def cmd_goal(message: Message) -> None:
         f"<b>{escape(goal.name)}</b>",
         f"{d['goal_saved_lbl']}: <b>{fmt_amount(saved, user.currency, lang)}</b>",
     ]
+    progress = None
+    detail_rows = []
     if goal.target_amount and goal.target_amount > 0:
         pct = (saved / goal.target_amount) * Decimal("100")
         lines.append(f"{d['goal_target_lbl']}: <b>{fmt_amount(goal.target_amount, user.currency, lang)}</b>")
         lines.append(f"<code>{build_progress_bar(pct)}</code>")
+        detail_rows.append(
+            (d["goal_target_lbl"], fmt_amount_plain(goal.target_amount, user.currency, lang), True)
+        )
+        progress = {
+            "pct": pct,
+            "sub_left": fmt_amount_plain(saved, user.currency, lang),
+            "sub_right": fmt_amount_plain(goal.target_amount, user.currency, lang),
+        }
 
-    await message.answer("\n".join(lines), reply_markup=build_mini_app_keyboard(lang))
+    png = render_receipt_card(
+        header=d["goal_created"],
+        category_or_goal=goal.name,
+        amount_val=fmt_amount_plain(saved, user.currency, lang),
+        detail_rows=detail_rows,
+        progress=progress,
+    )
+    await _send_card_or_text(
+        message,
+        png,
+        "\n".join(lines),
+        reply_markup=build_mini_app_keyboard(lang),
+    )
 
 
 @router.message(Command("save"))
@@ -938,7 +1128,12 @@ async def cmd_save(message: Message) -> None:
         bal = crud.get_balance(db, user.id)
         all_goals = crud.get_savings_goals(db, user.id)
 
-    await message.answer(
+    png = _build_savings_receipt_png(
+        entry, goal_saved, goal_target, user.currency, bal["balance"], lang
+    )
+    await _send_card_or_text(
+        message,
+        png,
         _format_savings_receipt(
             entry, goal_saved, goal_target, user.currency, bal["balance"], lang
         ),
@@ -973,7 +1168,12 @@ async def cmd_withdraw(message: Message) -> None:
         bal = crud.get_balance(db, user.id)
         all_goals = crud.get_savings_goals(db, user.id)
 
-    await message.answer(
+    png = _build_savings_receipt_png(
+        entry, goal_saved, goal_target, user.currency, bal["balance"], lang
+    )
+    await _send_card_or_text(
+        message,
+        png,
         _format_savings_receipt(
             entry, goal_saved, goal_target, user.currency, bal["balance"], lang
         ),
@@ -1036,6 +1236,99 @@ async def btn_dashboard(message: Message) -> None:
     await cmd_dashboard(message)
 
 
+def _build_savings_receipt_png(
+    entry,
+    goal_saved: Decimal,
+    goal_target: Decimal | None,
+    currency: str,
+    net_balance: Decimal,
+    lang: str,
+) -> bytes:
+    d = BOT_TEXT[lang]
+    is_dep = entry.action == "deposit"
+    header = d["savings_deposited"] if is_dep else d["savings_withdrawn"]
+    sign = "+" if is_dep else "-"
+    goal_name = entry.goal.name if entry.goal else "Savings"
+    ts = to_local_dt(entry.created_at).strftime("%b %d, %H:%M")
+
+    progress = None
+    if goal_target and goal_target > 0:
+        progress = {
+            "pct": (goal_saved / goal_target) * Decimal("100"),
+            "sub_left": fmt_amount_plain(goal_saved, currency, lang),
+            "sub_right": fmt_amount_plain(goal_target, currency, lang),
+        }
+
+    return render_receipt_card(
+        header=header,
+        category_or_goal=goal_name,
+        amount_val=f"{sign}{fmt_amount_plain(entry.amount, currency, lang)}",
+        detail_rows=[
+            (d["goal_saved_lbl"], fmt_amount_plain(goal_saved, currency, lang), True),
+            (d["time_lbl"], ts, False),
+            (d["updated_bal_lbl"], fmt_amount_plain(net_balance, currency, lang), True),
+        ],
+        progress=progress,
+    )
+
+
+def _build_tx_receipt_png(
+    tx,
+    currency: str,
+    net_balance: Decimal,
+    budget_overview: dict | None,
+    lang: str,
+) -> bytes:
+    d = BOT_TEXT[lang]
+    is_inc = tx.type == "income"
+    header = d["income_recorded"] if is_inc else d["expense_recorded"]
+    sign = "+" if is_inc else "-"
+    cat_name = tx.category.name if tx.category else "Uncategorized"
+    cat_disp = cat_label_plain(cat_name, lang)
+    desc = tx.note if tx.note else cat_disp
+    ts = to_local_dt(tx.created_at).strftime("%b %d, %H:%M")
+
+    progress = None
+    if not is_inc and budget_overview:
+        b_lim = budget_overview.get("monthly_budget")
+        if b_lim and b_lim > 0:
+            spent = budget_overview["total_spent"]
+            pct = (spent / b_lim) * Decimal("100")
+            if spent > b_lim:
+                progress = {
+                    "title": f"{d['budget_title']} · {d['exceeded_tag']}",
+                    "pct": pct,
+                    "sub_label": d["over_lbl"],
+                    "sub_val": fmt_amount_plain(spent - b_lim, currency, lang),
+                }
+            elif pct >= Decimal("80"):
+                progress = {
+                    "title": f"{d['budget_title']} · {d['warn80_tag']}",
+                    "pct": pct,
+                    "sub_label": d["remaining_lbl"],
+                    "sub_val": fmt_amount_plain(b_lim - spent, currency, lang),
+                }
+            else:
+                progress = {
+                    "title": d["budget_title"],
+                    "pct": pct,
+                    "sub_left": fmt_amount_plain(spent, currency, lang),
+                    "sub_right": fmt_amount_plain(b_lim, currency, lang),
+                }
+
+    return render_receipt_card(
+        header=header,
+        category_or_goal=cat_disp,
+        amount_val=f"{sign}{fmt_amount_plain(tx.amount, currency, lang)}",
+        detail_rows=[
+            (d["desc_lbl"], desc, False),
+            (d["time_lbl"], ts, False),
+            (d["updated_bal_lbl"], fmt_amount_plain(net_balance, currency, lang), True),
+        ],
+        progress=progress,
+    )
+
+
 def _format_receipt_message(
     tx, currency: str, net_balance: Decimal, budget_notice: str, lang: str
 ) -> str:
@@ -1093,7 +1386,12 @@ async def handle_entry(message: Message) -> None:
             bal = crud.get_balance(db, user.id)
             all_goals = crud.get_savings_goals(db, user.id)
 
-            await message.answer(
+            png = _build_savings_receipt_png(
+                entry, goal_saved, goal_target, user.currency, bal["balance"], lang
+            )
+            await _send_card_or_text(
+                message,
+                png,
                 _format_savings_receipt(
                     entry, goal_saved, goal_target, user.currency, bal["balance"], lang
                 ),
@@ -1109,11 +1407,19 @@ async def handle_entry(message: Message) -> None:
         budget_notice = (
             build_budget_notice(db, user, lang) if tx_type == "expense" else ""
         )
+        budget_overview = (
+            crud.get_budgets_overview(db, user) if tx_type == "expense" else None
+        )
 
     keyboard = build_receipt_keyboard(
         tx.id, categories, active_cat_id=tx.category_id, lang=lang
     )
-    await message.answer(
+    png = _build_tx_receipt_png(
+        tx, user.currency, bal["balance"], budget_overview, lang
+    )
+    await _send_card_or_text(
+        message,
+        png,
         _format_receipt_message(
             tx, user.currency, bal["balance"], budget_notice, lang
         ),
@@ -1142,6 +1448,9 @@ async def handle_change_category(callback: CallbackQuery) -> None:
         budget_notice = (
             build_budget_notice(db, user, lang) if tx.type == "expense" else ""
         )
+        budget_overview = (
+            crud.get_budgets_overview(db, user) if tx.type == "expense" else None
+        )
 
     cat_name = tx.category.name if tx.category else "Uncategorized"
     localized_cat = CATEGORY_LABELS.get(lang, CATEGORY_LABELS["my"]).get(cat_name, cat_name)
@@ -1150,12 +1459,21 @@ async def handle_change_category(callback: CallbackQuery) -> None:
     )
 
     try:
-        await callback.message.edit_text(
-            _format_receipt_message(
-                tx, user.currency, bal["balance"], budget_notice, lang
-            ),
-            reply_markup=keyboard,
-        )
+        if callback.message.photo:
+            png = _build_tx_receipt_png(
+                tx, user.currency, bal["balance"], budget_overview, lang
+            )
+            media = InputMediaPhoto(
+                media=BufferedInputFile(png, filename="piggybank-receipt.png")
+            )
+            await callback.message.edit_media(media=media, reply_markup=keyboard)
+        else:
+            await callback.message.edit_text(
+                _format_receipt_message(
+                    tx, user.currency, bal["balance"], budget_notice, lang
+                ),
+                reply_markup=keyboard,
+            )
         await callback.answer(localized_cat)
     except TelegramBadRequest as e:
         if "message is not modified" in str(e).lower():
@@ -1184,8 +1502,13 @@ async def handle_delete_tx_callback(callback: CallbackQuery) -> None:
 
     d = BOT_TEXT[lang]
     restored = fmt_amount(bal["balance"], user.currency, lang)
+    msg_html = d["deleted_inline"].format(bal=restored)
     try:
-        await callback.message.edit_text(d["deleted_inline"].format(bal=restored))
+        if callback.message.photo:
+            await callback.message.delete()
+            await callback.message.answer(msg_html)
+        else:
+            await callback.message.edit_text(msg_html)
     except TelegramBadRequest:
         pass
     await callback.answer("Deleted")
@@ -1239,15 +1562,25 @@ async def handle_change_savings_goal(callback: CallbackQuery) -> None:
         all_goals = crud.get_savings_goals(db, user.id)
 
     goal_name = entry.goal.name if entry.goal else "Savings"
+    kb = build_savings_receipt_keyboard(
+        entry.id, all_goals, active_goal_id=entry.goal_id, lang=lang
+    )
     try:
-        await callback.message.edit_text(
-            _format_savings_receipt(
+        if callback.message.photo:
+            png = _build_savings_receipt_png(
                 entry, goal_saved, goal_target, user.currency, bal["balance"], lang
-            ),
-            reply_markup=build_savings_receipt_keyboard(
-                entry.id, all_goals, active_goal_id=entry.goal_id, lang=lang
-            ),
-        )
+            )
+            media = InputMediaPhoto(
+                media=BufferedInputFile(png, filename="piggybank-savings.png")
+            )
+            await callback.message.edit_media(media=media, reply_markup=kb)
+        else:
+            await callback.message.edit_text(
+                _format_savings_receipt(
+                    entry, goal_saved, goal_target, user.currency, bal["balance"], lang
+                ),
+                reply_markup=kb,
+            )
     except TelegramBadRequest:
         pass
     await callback.answer(goal_name)
@@ -1277,8 +1610,13 @@ async def handle_delete_savings_callback(callback: CallbackQuery) -> None:
         bal = crud.get_balance(db, user.id)
 
     restored = fmt_amount(bal["balance"], user.currency, lang)
+    msg_html = d["savings_deleted"].format(bal=restored)
     try:
-        await callback.message.edit_text(d["savings_deleted"].format(bal=restored))
+        if callback.message.photo:
+            await callback.message.delete()
+            await callback.message.answer(msg_html)
+        else:
+            await callback.message.edit_text(msg_html)
     except TelegramBadRequest:
         pass
     await callback.answer("Deleted")
