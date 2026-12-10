@@ -1,6 +1,5 @@
 import csv
 import io
-from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -8,6 +7,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app import crud
+from app.config import now_local, to_local_dt
 from app.database import get_db
 from app.models import Transaction, User
 from app.schemas import (
@@ -27,7 +27,7 @@ from app.schemas import (
     UserSettingsUpdate,
 )
 
-router = APIRouter(prefix="/api", tags=["FinLedger Money Management"])
+router = APIRouter(prefix="/api", tags=["Piggy Bank Money Management"])
 
 
 def _get_user_or_404(db: Session, telegram_id: int) -> User:
@@ -48,7 +48,7 @@ def _serialize_tx(tx: Transaction) -> TransactionOut:
         category_id=tx.category_id,
         category=tx.category.name if tx.category else None,
         note=tx.note,
-        created_at=tx.created_at,
+        created_at=to_local_dt(tx.created_at),
     )
 
 
@@ -95,7 +95,7 @@ def read_monthly_summary(
     weekly = crud.get_weekly_cashflow(db, user.id)
 
     if period == "all":
-        now = datetime.now(timezone.utc)
+        now = now_local()
         summary = crud.get_all_time_summary(db, user.id)
         summary_year = year or now.year
         summary_month = month or now.month
@@ -326,7 +326,7 @@ def export_transactions_csv(telegram_id: int, db: Session = Depends(get_db)):
     for tx in txs:
         writer.writerow([
             tx.id,
-            tx.created_at.strftime("%Y-%m-%d %H:%M:%S"),
+            to_local_dt(tx.created_at).strftime("%Y-%m-%d %H:%M:%S"),
             tx.type.upper(),
             tx.category.name if tx.category else "Uncategorized",
             f"{tx.amount:.2f}",
@@ -338,5 +338,5 @@ def export_transactions_csv(telegram_id: int, db: Session = Depends(get_db)):
     return StreamingResponse(
         iter([csv_bytes]),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": "attachment; filename=finledger-statement.csv"},
+        headers={"Content-Disposition": "attachment; filename=piggybank-statement.csv"},
     )

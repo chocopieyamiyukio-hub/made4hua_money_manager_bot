@@ -19,7 +19,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Telegram Money Management Bot API",
+    title="Piggy Bank Telegram Bot API",
     version="1.0.0",
     lifespan=lifespan,
 )
@@ -37,7 +37,7 @@ def dashboard_page():
 
 @app.get("/")
 def root():
-    return {"message": "Money Management Bot API is running!"}
+    return {"message": "Piggy Bank Bot API is running!"}
 
 
 @app.get("/health")

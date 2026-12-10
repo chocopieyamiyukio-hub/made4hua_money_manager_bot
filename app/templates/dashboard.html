@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>FinLedger — Telegram Mini App</title>
+  <title>Piggy Bank</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,7 +11,7 @@
 
   <style>
     /* ==========================================================================
-       1. DESIGN TOKENS — FINLEDGER EXECUTIVE FINTECH DARK THEME
+       1. DESIGN TOKENS — PIGGY BANK EXECUTIVE FINTECH DARK THEME
        ========================================================================== */
     :root {
       --bg-outer: #050912;
@@ -1191,7 +1191,7 @@
 <body>
   <div class="ambient-glow" aria-hidden="true"></div>
 
-  <main class="tma-frame" aria-label="FinLedger Telegram Mini App">
+  <main class="tma-frame" aria-label="Piggy Bank">
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <!-- Top Bar -->
@@ -1200,8 +1200,8 @@
         <button class="tma-close-btn" id="tmaCloseBtn"></button>
       </div>
       <div class="topbar-center">
-        <span class="topbar-title">FinLedger</span>
-        <span class="topbar-sub" id="topbarSub">mini app</span>
+        <span class="topbar-title">Piggy Bank</span>
+        <span class="topbar-sub" id="topbarSub"></span>
       </div>
       <div class="topbar-right">
         <div class="lang-pill" role="group" aria-label="Language Switcher">
@@ -1390,7 +1390,7 @@
         saveBudget: 'ဘတ်ဂျက် သိမ်းမည်',
         clearBudget: 'ကန့်သတ်ချက် ပယ်ဖျက်မည်',
         budgetUpdatedToast: 'ဘတ်ဂျက် ကန့်သတ်ချက် သိမ်းဆည်းပြီးပါပြီ',
-        exportToast: 'finledger-statement.csv ဒေါင်းလုဒ်ဆွဲနေပါသည်',
+        exportToast: 'piggybank-statement.csv ဒေါင်းလုဒ်ဆွဲနေပါသည်',
         fbTitle: 'Telegram အကောင့် ချိတ်ဆက်ရန်',
         fbDesc: 'Telegram ပြင်ပမှ ဖွင့်ထားပါသည်။ Bot တွင် /start ပို့ထားသော သင်၏ Telegram ID ကို ထည့်သွင်းပါ။',
         fbBtn: 'ဖွင့်မည်',
@@ -1464,7 +1464,7 @@
         autoDetect: 'Auto',
         saveTx: 'Save Transaction',
         updateTx: 'Save Changes',
-        syncedToast: 'Saved to FinLedger',
+        syncedToast: 'Saved to Piggy Bank',
         invalidAmountToast: 'Please enter a valid amount',
         inspectTitle: 'Edit Transaction',
         changeCategory: 'Category',
@@ -1476,7 +1476,7 @@
         saveBudget: 'Save Budget Limit',
         clearBudget: 'Remove Limit',
         budgetUpdatedToast: 'Budget limit updated',
-        exportToast: 'Downloading finledger-statement.csv',
+        exportToast: 'Downloading piggybank-statement.csv',
         fbTitle: 'Connect Telegram Account',
         fbDesc: 'Opened outside Telegram. Enter your numeric Telegram ID (send /start to the bot first).',
         fbBtn: 'Connect',
@@ -1531,9 +1531,24 @@
     };
 
     /* ==========================================================================
-       3. LIVE STATE
+       3. LIVE STATE & UTC+06:30 TIMEZONE HELPERS
        ========================================================================== */
-    const nowInit = new Date();
+    const TZ_OFFSET_MS = (6 * 60 + 30) * 60 * 1000; // UTC+06:30
+
+    function getLocalTzParts(dateInput = Date.now()) {
+      const ms = dateInput instanceof Date ? dateInput.getTime() : new Date(dateInput).getTime();
+      if (isNaN(ms)) return null;
+      const shifted = new Date(ms + TZ_OFFSET_MS);
+      return {
+        year: shifted.getUTCFullYear(),
+        month: shifted.getUTCMonth() + 1,
+        day: shifted.getUTCDate(),
+        hours: shifted.getUTCHours(),
+        minutes: shifted.getUTCMinutes()
+      };
+    }
+
+    const nowInit = getLocalTzParts();
     const state = {
       telegramId: null,
       inTelegram: false,
@@ -1545,8 +1560,8 @@
       balance: { income: 0, expense: 0, balance: 0 },
       currentMonthSummary: null,
       analyticsPeriod: 'month', // 'month' | 'all'
-      analyticsYear: nowInit.getFullYear(),
-      analyticsMonth: nowInit.getMonth() + 1,
+      analyticsYear: nowInit.year,
+      analyticsMonth: nowInit.month,
       analyticsData: null,
       highlightedCat: null,
       budgetsOverview: null,
@@ -1624,8 +1639,9 @@
       if (showFeedback) hapticImpact('light');
 
       const tid = encodeURIComponent(state.telegramId);
-      const curY = new Date().getFullYear();
-      const curM = new Date().getMonth() + 1;
+      const curNow = getLocalTzParts();
+      const curY = curNow.year;
+      const curM = curNow.month;
 
       try {
         const [balRes, sumRes, budRes, catRes, txRes] = await Promise.all([
@@ -1730,9 +1746,11 @@
     }
 
     function formatDateShort(iso) {
-      const d = new Date(iso);
-      if (isNaN(d.getTime())) return '';
-      return `${MONTH_SHORT[d.getMonth()]} ${String(d.getDate()).padStart(2, '0')}`;
+      const p = getLocalTzParts(iso);
+      if (!p) return '';
+      const hh = String(p.hours).padStart(2, '0');
+      const mm = String(p.minutes).padStart(2, '0');
+      return `${MONTH_SHORT[p.month - 1]} ${String(p.day).padStart(2, '0')}, ${hh}:${mm}`;
     }
 
     function renderTxRow(tx) {
@@ -2348,7 +2366,7 @@
       const val = document.getElementById('fbTgInput').value.trim();
       if (!val) return;
       state.telegramId = val;
-      sessionStorage.setItem('finledger_tg_id', val);
+      sessionStorage.setItem('piggybank_tg_id', val);
       document.getElementById('fallbackCard').style.display = 'none';
       state.loading = true;
       renderAll();
@@ -2659,17 +2677,17 @@
       const tgUser = tg?.initDataUnsafe?.user;
       const params = new URLSearchParams(window.location.search);
       const urlId = params.get('tg_id');
-      const savedId = sessionStorage.getItem('finledger_tg_id');
+      const savedId = sessionStorage.getItem('piggybank_tg_id');
 
       if (tgUser?.id) {
         state.telegramId = String(tgUser.id);
         state.inTelegram = true;
         document.getElementById('topbarSub').textContent = tgUser.username
           ? `@${tgUser.username}`
-          : (tgUser.first_name || 'mini app');
+          : (tgUser.first_name || '');
       } else if (urlId || savedId) {
         state.telegramId = String(urlId || savedId).trim();
-        sessionStorage.setItem('finledger_tg_id', state.telegramId);
+        sessionStorage.setItem('piggybank_tg_id', state.telegramId);
         document.getElementById('topbarSub').textContent = `ID ${state.telegramId}`;
       }
 

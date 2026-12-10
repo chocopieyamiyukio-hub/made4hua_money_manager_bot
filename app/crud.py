@@ -1,7 +1,8 @@
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
-from sqlalchemy import extract, func, or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
+from app.config import LOCAL_TZ, now_local, to_local_dt
 from app.models import Category, CategoryBudget, Transaction, User, UserPreference
 
 KEYWORD_CATEGORY_MAP = {
@@ -172,14 +173,20 @@ def get_balance(db: Session, user_id: int) -> dict[str, Decimal]:
 def get_monthly_summary(
     db: Session, user_id: int, year: int | None = None, month: int | None = None
 ) -> dict:
-    now = datetime.now(timezone.utc)
+    now = now_local()
     year = year or now.year
     month = month or now.month
 
+    month_start = datetime(year, month, 1, 0, 0, 0, tzinfo=LOCAL_TZ)
+    if month == 12:
+        next_month_start = datetime(year + 1, 1, 1, 0, 0, 0, tzinfo=LOCAL_TZ)
+    else:
+        next_month_start = datetime(year, month + 1, 1, 0, 0, 0, tzinfo=LOCAL_TZ)
+
     base_filter = [
         Transaction.user_id == user_id,
-        extract("year", Transaction.created_at) == year,
-        extract("month", Transaction.created_at) == month,
+        Transaction.created_at >= month_start,
+        Transaction.created_at < next_month_start,
     ]
 
     income = db.scalar(
@@ -236,9 +243,9 @@ def get_all_time_summary(db: Session, user_id: int) -> dict:
 
 
 def get_weekly_cashflow(db: Session, user_id: int) -> list[dict]:
-    today = datetime.now(timezone.utc).date()
+    today = now_local().date()
     start_date = today - timedelta(days=6)
-    start_dt = datetime(start_date.year, start_date.month, start_date.day, tzinfo=timezone.utc)
+    start_dt = datetime(start_date.year, start_date.month, start_date.day, tzinfo=LOCAL_TZ)
 
     txs = db.scalars(
         select(Transaction).where(
@@ -256,11 +263,7 @@ def get_weekly_cashflow(db: Session, user_id: int) -> list[dict]:
         days_out.append({"date": key, "weekday": d.weekday()})
 
     for tx in txs:
-        tx_dt = tx.created_at
-        if tx_dt.tzinfo is not None:
-            tx_date = tx_dt.astimezone(timezone.utc).date().isoformat()
-        else:
-            tx_date = tx_dt.date().isoformat()
+        tx_date = to_local_dt(tx.created_at).date().isoformat()
         if tx_date in buckets:
             buckets[tx_date][tx.type] = buckets[tx_date].get(tx.type, Decimal("0.00")) + tx.amount
 
@@ -452,7 +455,7 @@ def set_monthly_budget(db: Session, user_id: int, budget: Decimal | None) -> Use
 
 
 def get_period_summary(db: Session, user_id: int, days: int = 1) -> dict:
-    now = datetime.now(timezone.utc)
+    now = now_local()
     if days == 1:
         start_dt = now.replace(hour=0, minute=0, second=0, microsecond=0)
         label = "Today"

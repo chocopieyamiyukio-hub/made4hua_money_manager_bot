@@ -19,7 +19,7 @@ from aiogram.types import (
 
 from app import crud
 from app.bot.parser import MYANMAR_DIGITS, parse_message
-from app.config import WEBHOOK_URL
+from app.config import WEBHOOK_URL, to_local_dt
 from app.database import SessionLocal, init_db
 
 router = Router()
@@ -66,9 +66,9 @@ BOT_TEXT = {
         "rk_ledger": "ငွေစာရင်း မှတ်တမ်း",
         "rk_export": "CSV ထုတ်ယူရန်",
         "placeholder": 'ဥပမာ - "ကော်ဖီ ၄၅၀၀" သို့မဟုတ် "+လစာ ၃၀၀၀၀၀"',
-        "open_app": "FinLedger Mini App ဖွင့်ရန်",
-        "manage_app": "Mini App တွင် ပြင်ဆင်ရန်",
-        "welcome_title": "FinLedger ငွေကြေးအကျဉ်းချုပ်",
+        "open_app": "Piggy Bank ဖွင့်ရန်",
+        "manage_app": "Piggy Bank တွင် ပြင်ဆင်ရန်",
+        "welcome_title": "Piggy Bank ငွေကြေးအကျဉ်းချုပ်",
         "welcome_intro": "မင်္ဂလာပါ။ သင့်ဝင်ငွေနှင့် အသုံးစရိတ်များကို မြန်မာ သို့မဟုတ် အင်္ဂလိပ်ဘာသာဖြင့် အလွယ်တကူ စာရင်းသွင်းနိုင်ပါသည်။",
         "net_balance": "လက်ကျန်ငွေ",
         "monthly_income": "လစဉ် ဝင်ငွေ",
@@ -78,8 +78,8 @@ BOT_TEXT = {
         "savings_rate": "စုဆောင်းနှုန်း",
         "examples_head": "စာရင်းသွင်းနည်း ဥပမာများ",
         "commands_head": "ညွှန်ကြားချက်များ",
-        "miniapp_card_title": "FinLedger Mini App နှင့် ဘာသာစကား",
-        "miniapp_card_body": "ဂရပ်ဖ်များကြည့်ရှုရန်၊ ကဏ္ဍအလိုက် ဘတ်ဂျက်သတ်မှတ်ရန် နှင့် စာရင်းပြင်ဆင်ရန် Mini App ကိုဖွင့်ပါ။",
+        "miniapp_card_title": "Piggy Bank နှင့် ဘာသာစကား",
+        "miniapp_card_body": "ဂရပ်ဖ်များကြည့်ရှုရန်၊ ကဏ္ဍအလိုက် ဘတ်ဂျက်သတ်မှတ်ရန် နှင့် စာရင်းပြင်ဆင်ရန် Piggy Bank ကိုဖွင့်ပါ။",
         "balance_title": "လက်ရှိ စာရင်းအခြေအနေ",
         "today_title": "ယနေ့ စာရင်းအကျဉ်းချုပ်",
         "week_title": "၇ ရက်အတွင်း စာရင်းအကျဉ်းချုပ်",
@@ -88,7 +88,7 @@ BOT_TEXT = {
         "cat_spending_head": "ကဏ္ဍအလိုက် သုံးစွဲမှု",
         "no_expense_month": "ယခုလအတွင်း အသုံးစရိတ် မရှိသေးပါ။",
         "budget_title": "ဘတ်ဂျက် သုံးစွဲမှု အခြေအနေ",
-        "budget_none": "လစဉ် ဘတ်ဂျက် သတ်မှတ်ထားခြင်း မရှိသေးပါ။\nသတ်မှတ်ရန် <code>/budget 300000</code> ဟု ပေးပို့ပါ သို့မဟုတ် Mini App မှ သတ်မှတ်ပါ။",
+        "budget_none": "လစဉ် ဘတ်ဂျက် သတ်မှတ်ထားခြင်း မရှိသေးပါ။\nသတ်မှတ်ရန် <code>/budget 300000</code> ဟု ပေးပို့ပါ သို့မဟုတ် Piggy Bank မှ သတ်မှတ်ပါ။",
         "budget_disabled": "လစဉ် ဘတ်ဂျက် သတိပေးချက် ပိတ်လိုက်ပါပြီ။",
         "budget_invalid": "မှန်ကန်သော ငွေပမာဏ ထည့်သွင်းပါ။ ဥပမာ - <code>/budget 300000</code>",
         "budget_updated": "လစဉ် ဘတ်ဂျက် သတ်မှတ်ပြီးပါပြီ",
@@ -102,7 +102,7 @@ BOT_TEXT = {
         "ledger_title": "လတ်တလော ငွေစာရင်း မှတ်တမ်း",
         "no_tx": "ငွေစာရင်း မှတ်တမ်း မရှိသေးပါ။ ဥပမာ <code>ကော်ဖီ ၄၅၀၀</code> ဟု ပေးပို့ကြည့်ပါ။",
         "export_empty": "ထုတ်ယူရန် ငွေစာရင်း မှတ်တမ်း မရှိသေးပါ။",
-        "export_caption": "မှတ်တမ်း <b>{n}</b> ကြောင်းပါဝင်သော <code>finledger-statement.csv</code> (UTF-8 BOM) ထုတ်ယူပြီးပါပြီ။",
+        "export_caption": "မှတ်တမ်း <b>{n}</b> ကြောင်းပါဝင်သော <code>piggybank-statement.csv</code> (UTF-8 BOM) ထုတ်ယူပြီးပါပြီ။",
         "undo_empty": "ဖျက်ရန် မှတ်တမ်း မရှိသေးပါ။",
         "undo_done": "နောက်ဆုံး မှတ်တမ်းကို ဖျက်ပြီးပါပြီ",
         "currency_usage": "အသုံးပြုနည်း - <code>/currency MMK</code> သို့မဟုတ် <code>/currency USD</code>",
@@ -124,10 +124,10 @@ BOT_TEXT = {
         "rk_ledger": "Recent Ledger",
         "rk_export": "Export CSV",
         "placeholder": 'e.g. "Coffee 4500", "Grab 6000", or "+salary 300000"',
-        "open_app": "Open FinLedger Mini App",
-        "manage_app": "Manage in Mini App",
-        "welcome_title": "FinLedger Executive Portfolio",
-        "welcome_intro": "Welcome back. Log transactions naturally in English or Myanmar, or open the interactive Mini App below.",
+        "open_app": "Open Piggy Bank",
+        "manage_app": "Manage in Piggy Bank",
+        "welcome_title": "Piggy Bank Portfolio",
+        "welcome_intro": "Welcome back. Log transactions naturally in English or Myanmar, or open Piggy Bank below.",
         "net_balance": "Net Balance",
         "monthly_income": "Monthly Income",
         "monthly_expense": "Monthly Expense",
@@ -136,8 +136,8 @@ BOT_TEXT = {
         "savings_rate": "Savings",
         "examples_head": "Quick Entry Examples",
         "commands_head": "Commands",
-        "miniapp_card_title": "FinLedger Mini App & Language",
-        "miniapp_card_body": "Open the Mini App for interactive charts, category budgets, and full ledger editing.",
+        "miniapp_card_title": "Piggy Bank & Language",
+        "miniapp_card_body": "Open Piggy Bank for interactive charts, category budgets, and full ledger editing.",
         "balance_title": "Account Summary",
         "today_title": "Today's Summary",
         "week_title": "Last 7 Days Summary",
@@ -146,7 +146,7 @@ BOT_TEXT = {
         "cat_spending_head": "Spending by Category",
         "no_expense_month": "No expenses recorded this month.",
         "budget_title": "Budget Utilization",
-        "budget_none": "No monthly budget configured.\nSet one with <code>/budget 300000</code> or per-category inside the Mini App.",
+        "budget_none": "No monthly budget configured.\nSet one with <code>/budget 300000</code> or per-category inside Piggy Bank.",
         "budget_disabled": "Monthly budget alerts disabled.",
         "budget_invalid": "Invalid amount. Example: <code>/budget 300000</code>",
         "budget_updated": "Monthly Budget Updated",
@@ -160,7 +160,7 @@ BOT_TEXT = {
         "ledger_title": "Recent Transaction Ledger",
         "no_tx": "No transactions yet. Try sending <code>Coffee 4500</code>.",
         "export_empty": "No transactions to export yet.",
-        "export_caption": "Exported <b>{n}</b> transactions to <code>finledger-statement.csv</code> (UTF-8 BOM).",
+        "export_caption": "Exported <b>{n}</b> transactions to <code>piggybank-statement.csv</code> (UTF-8 BOM).",
         "undo_empty": "Nothing to undo — no transactions found.",
         "undo_done": "Last Entry Removed",
         "currency_usage": "Usage: <code>/currency MMK</code>, <code>/currency USD</code>, <code>/currency AED</code>",
@@ -603,7 +603,7 @@ async def cmd_export(message: Message) -> None:
         writer.writerow(
             [
                 tx.id,
-                tx.created_at.strftime("%Y-%m-%d %H:%M:%S"),
+                to_local_dt(tx.created_at).strftime("%Y-%m-%d %H:%M:%S"),
                 tx.type.upper(),
                 tx.category.name if tx.category else "Uncategorized",
                 f"{tx.amount:.2f}",
@@ -613,7 +613,7 @@ async def cmd_export(message: Message) -> None:
         )
 
     csv_bytes = ("\ufeff" + buffer.getvalue()).encode("utf-8")
-    doc = BufferedInputFile(csv_bytes, filename="finledger-statement.csv")
+    doc = BufferedInputFile(csv_bytes, filename="piggybank-statement.csv")
     await message.answer_document(
         doc,
         caption=d["export_caption"].format(n=len(txs)),
@@ -636,7 +636,7 @@ async def cmd_history(message: Message) -> None:
     for tx in txs:
         sign = "+" if tx.type == "income" else "-"
         cat_name = tx.category.name if tx.category else "Uncategorized"
-        date_str = tx.created_at.strftime("%b %d, %H:%M")
+        date_str = to_local_dt(tx.created_at).strftime("%b %d, %H:%M")
         desc = escape(tx.note) if tx.note else cat_label(cat_name, lang)
         rows.append(
             f"<b>{desc}</b>  ·  <code>{sign}{fmt_amount(tx.amount, user.currency, lang)}</code>\n"
@@ -740,7 +740,7 @@ async def btn_today(message: Message) -> None:
     await cmd_today(message)
 
 
-@router.message(F.text.in_({"Dashboard", "📱 Dashboard", "FinLedger"}))
+@router.message(F.text.in_({"Dashboard", "📱 Dashboard", "Piggy Bank"}))
 async def btn_dashboard(message: Message) -> None:
     await cmd_dashboard(message)
 
@@ -754,7 +754,7 @@ def _format_receipt_message(
     sign = "+" if is_inc else "-"
     cat_name = tx.category.name if tx.category else "Uncategorized"
     desc = escape(tx.note) if tx.note else cat_label(cat_name, lang)
-    ts = tx.created_at.strftime("%b %d, %H:%M")
+    ts = to_local_dt(tx.created_at).strftime("%b %d, %H:%M")
 
     return (
         f"<b>{header}</b>\n"

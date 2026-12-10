@@ -9,7 +9,7 @@ logging.basicConfig(level=logging.INFO)
 async def main() -> None:
     init_db()
     await bot.delete_webhook(drop_pending_updates=True)
-    logging.info("Starting Money Management Bot in polling mode...")
+    logging.info("Starting Piggy Bank Bot in polling mode...")
     await dp.start_polling(bot)
 
 
