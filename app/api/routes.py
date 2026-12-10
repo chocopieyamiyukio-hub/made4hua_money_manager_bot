@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app import crud
 from app.config import now_local, to_local_dt
 from app.database import get_db
-from app.models import Transaction, User
+from app.models import SavingsEntry, Transaction, User
 from app.schemas import (
     BalanceOut,
     BudgetsOverviewOut,
@@ -20,6 +20,12 @@ from app.schemas import (
     CategoryTotalOut,
     DailyCashflowOut,
     MonthlySummaryOut,
+    SavingsEntryCreate,
+    SavingsEntryOut,
+    SavingsGoalCreate,
+    SavingsGoalOut,
+    SavingsGoalUpdate,
+    SavingsOverviewOut,
     TransactionCreate,
     TransactionOut,
     TransactionUpdate,
@@ -119,6 +125,7 @@ def read_monthly_summary(
         currency=user.currency,
         income=summary["income"],
         expense=summary["expense"],
+        savings=summary["savings"],
         balance=summary["balance"],
         monthly_budget=effective_budget,
         budget_percent=budget_pct,
@@ -280,6 +287,134 @@ def read_user_settings(telegram_id: int, db: Session = Depends(get_db)):
     )
 
 
+def _serialize_savings_overview(data: dict) -> SavingsOverviewOut:
+    return SavingsOverviewOut(
+        currency=data["currency"],
+        spendable_balance=data["spendable_balance"],
+        total_saved=data["total_saved"],
+        total_target=data["total_target"],
+        overall_percent=data["overall_percent"],
+        goals=[SavingsGoalOut(**g) for g in data["goals"]],
+        recent_entries=[SavingsEntryOut(**e) for e in data["recent_entries"]],
+    )
+
+
+@router.get("/users/{telegram_id}/savings", response_model=SavingsOverviewOut)
+def read_savings_overview(telegram_id: int, db: Session = Depends(get_db)):
+    user = _get_user_or_404(db, telegram_id)
+    data = crud.get_savings_overview(db, user)
+    return _serialize_savings_overview(data)
+
+
+@router.post("/users/{telegram_id}/savings/goals", response_model=SavingsOverviewOut, status_code=201)
+def create_user_savings_goal(
+    telegram_id: int,
+    payload: SavingsGoalCreate,
+    db: Session = Depends(get_db),
+):
+    user = _get_user_or_404(db, telegram_id)
+    cleaned_name = payload.name.strip()
+    if not cleaned_name:
+        raise HTTPException(status_code=400, detail="Goal name cannot be empty.")
+
+    goal = crud.create_savings_goal(
+        db,
+        user_id=user.id,
+        name=cleaned_name,
+        target_amount=payload.target_amount,
+    )
+    if payload.initial_amount and payload.initial_amount > 0:
+        crud.add_savings_entry(
+            db,
+            user_id=user.id,
+            goal_id=goal.id,
+            action="deposit",
+            amount=payload.initial_amount,
+        )
+    return _serialize_savings_overview(crud.get_savings_overview(db, user))
+
+
+@router.patch("/users/{telegram_id}/savings/goals/{goal_id}", response_model=SavingsOverviewOut)
+def edit_user_savings_goal(
+    telegram_id: int,
+    goal_id: int,
+    payload: SavingsGoalUpdate,
+    db: Session = Depends(get_db),
+):
+    user = _get_user_or_404(db, telegram_id)
+    fields_set = payload.model_fields_set
+    if "name" in fields_set and (not payload.name or not payload.name.strip()):
+        raise HTTPException(status_code=400, detail="Goal name cannot be empty.")
+
+    updated = crud.update_savings_goal(
+        db,
+        user_id=user.id,
+        goal_id=goal_id,
+        name=payload.name,
+        update_name="name" in fields_set,
+        target_amount=payload.target_amount,
+        update_target="target_amount" in fields_set,
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="Savings goal not found.")
+    return _serialize_savings_overview(crud.get_savings_overview(db, user))
+
+
+@router.delete("/users/{telegram_id}/savings/goals/{goal_id}", response_model=SavingsOverviewOut)
+def remove_user_savings_goal(
+    telegram_id: int,
+    goal_id: int,
+    db: Session = Depends(get_db),
+):
+    user = _get_user_or_404(db, telegram_id)
+    deleted = crud.delete_savings_goal(db, user.id, goal_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Savings goal not found.")
+    return _serialize_savings_overview(crud.get_savings_overview(db, user))
+
+
+@router.post(
+    "/users/{telegram_id}/savings/goals/{goal_id}/entries",
+    response_model=SavingsOverviewOut,
+    status_code=201,
+)
+def add_user_savings_entry(
+    telegram_id: int,
+    goal_id: int,
+    payload: SavingsEntryCreate,
+    db: Session = Depends(get_db),
+):
+    user = _get_user_or_404(db, telegram_id)
+    try:
+        crud.add_savings_entry(
+            db,
+            user_id=user.id,
+            goal_id=goal_id,
+            action=payload.action,
+            amount=payload.amount,
+            note=payload.note,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return _serialize_savings_overview(crud.get_savings_overview(db, user))
+
+
+@router.delete("/users/{telegram_id}/savings/entries/{entry_id}", response_model=SavingsOverviewOut)
+def remove_user_savings_entry(
+    telegram_id: int,
+    entry_id: int,
+    db: Session = Depends(get_db),
+):
+    user = _get_user_or_404(db, telegram_id)
+    try:
+        deleted = crud.delete_savings_entry(db, user.id, entry_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Savings entry not found.")
+    return _serialize_savings_overview(crud.get_savings_overview(db, user))
+
+
 @router.patch("/users/{telegram_id}/settings", response_model=UserSettingsOut)
 def update_user_settings(
     telegram_id: int,
@@ -315,24 +450,176 @@ def update_user_settings(
     )
 
 
+def _serialize_savings_overview(data: dict) -> SavingsOverviewOut:
+    return SavingsOverviewOut(
+        currency=data["currency"],
+        spendable_balance=data["spendable_balance"],
+        total_saved=data["total_saved"],
+        total_target=data["total_target"],
+        overall_percent=data["overall_percent"],
+        goals=[SavingsGoalOut(**g) for g in data["goals"]],
+        recent_entries=[SavingsEntryOut(**e) for e in data["recent_entries"]],
+    )
+
+
+@router.get("/users/{telegram_id}/savings", response_model=SavingsOverviewOut)
+def read_savings_overview(telegram_id: int, db: Session = Depends(get_db)):
+    user = _get_user_or_404(db, telegram_id)
+    data = crud.get_savings_overview(db, user)
+    return _serialize_savings_overview(data)
+
+
+@router.post("/users/{telegram_id}/savings/goals", response_model=SavingsOverviewOut, status_code=201)
+def create_user_savings_goal(
+    telegram_id: int,
+    payload: SavingsGoalCreate,
+    db: Session = Depends(get_db),
+):
+    user = _get_user_or_404(db, telegram_id)
+    cleaned_name = payload.name.strip()
+    if not cleaned_name:
+        raise HTTPException(status_code=400, detail="Goal name cannot be empty.")
+
+    goal = crud.create_savings_goal(
+        db,
+        user_id=user.id,
+        name=cleaned_name,
+        target_amount=payload.target_amount,
+    )
+    if payload.initial_amount and payload.initial_amount > 0:
+        crud.add_savings_entry(
+            db,
+            user_id=user.id,
+            goal_id=goal.id,
+            action="deposit",
+            amount=payload.initial_amount,
+        )
+    return _serialize_savings_overview(crud.get_savings_overview(db, user))
+
+
+@router.patch("/users/{telegram_id}/savings/goals/{goal_id}", response_model=SavingsOverviewOut)
+def edit_user_savings_goal(
+    telegram_id: int,
+    goal_id: int,
+    payload: SavingsGoalUpdate,
+    db: Session = Depends(get_db),
+):
+    user = _get_user_or_404(db, telegram_id)
+    fields_set = payload.model_fields_set
+    if "name" in fields_set and (not payload.name or not payload.name.strip()):
+        raise HTTPException(status_code=400, detail="Goal name cannot be empty.")
+
+    updated = crud.update_savings_goal(
+        db,
+        user_id=user.id,
+        goal_id=goal_id,
+        name=payload.name,
+        update_name="name" in fields_set,
+        target_amount=payload.target_amount,
+        update_target="target_amount" in fields_set,
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="Savings goal not found.")
+    return _serialize_savings_overview(crud.get_savings_overview(db, user))
+
+
+@router.delete("/users/{telegram_id}/savings/goals/{goal_id}", response_model=SavingsOverviewOut)
+def remove_user_savings_goal(
+    telegram_id: int,
+    goal_id: int,
+    db: Session = Depends(get_db),
+):
+    user = _get_user_or_404(db, telegram_id)
+    deleted = crud.delete_savings_goal(db, user.id, goal_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Savings goal not found.")
+    return _serialize_savings_overview(crud.get_savings_overview(db, user))
+
+
+@router.post(
+    "/users/{telegram_id}/savings/goals/{goal_id}/entries",
+    response_model=SavingsOverviewOut,
+    status_code=201,
+)
+def add_user_savings_entry(
+    telegram_id: int,
+    goal_id: int,
+    payload: SavingsEntryCreate,
+    db: Session = Depends(get_db),
+):
+    user = _get_user_or_404(db, telegram_id)
+    try:
+        crud.add_savings_entry(
+            db,
+            user_id=user.id,
+            goal_id=goal_id,
+            action=payload.action,
+            amount=payload.amount,
+            note=payload.note,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return _serialize_savings_overview(crud.get_savings_overview(db, user))
+
+
+@router.delete("/users/{telegram_id}/savings/entries/{entry_id}", response_model=SavingsOverviewOut)
+def remove_user_savings_entry(
+    telegram_id: int,
+    entry_id: int,
+    db: Session = Depends(get_db),
+):
+    user = _get_user_or_404(db, telegram_id)
+    try:
+        deleted = crud.delete_savings_entry(db, user.id, entry_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Savings entry not found.")
+    return _serialize_savings_overview(crud.get_savings_overview(db, user))
+
+
 @router.get("/users/{telegram_id}/export.csv")
 def export_transactions_csv(telegram_id: int, db: Session = Depends(get_db)):
     user = _get_user_or_404(db, telegram_id)
     txs = crud.get_recent_transactions(db, user.id, limit=5000)
+    sav = crud.get_savings_overview(db, user, entry_limit=2000)
+
+    combined_rows = []
+    for tx in txs:
+        dt = to_local_dt(tx.created_at)
+        combined_rows.append(
+            (
+                dt,
+                f"TX-{tx.id}",
+                dt.strftime("%Y-%m-%d %H:%M:%S"),
+                tx.type.upper(),
+                tx.category.name if tx.category else "Uncategorized",
+                f"{tx.amount:.2f}",
+                user.currency,
+                tx.note or "",
+            )
+        )
+    for entry in sav["recent_entries"]:
+        dt = entry["created_at"]
+        combined_rows.append(
+            (
+                dt,
+                f"SAV-{entry['id']}",
+                dt.strftime("%Y-%m-%d %H:%M:%S"),
+                f"SAVINGS_{entry['action'].upper()}",
+                entry["goal_name"] or "Savings",
+                f"{entry['amount']:.2f}",
+                user.currency,
+                entry["note"] or "",
+            )
+        )
+    combined_rows.sort(key=lambda r: r[0], reverse=True)
 
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     writer.writerow(["ID", "Date", "Type", "Category", "Amount", "Currency", "Note"])
-    for tx in txs:
-        writer.writerow([
-            tx.id,
-            to_local_dt(tx.created_at).strftime("%Y-%m-%d %H:%M:%S"),
-            tx.type.upper(),
-            tx.category.name if tx.category else "Uncategorized",
-            f"{tx.amount:.2f}",
-            user.currency,
-            tx.note or "",
-        ])
+    for row in combined_rows:
+        writer.writerow(row[1:])
 
     csv_bytes = ("\ufeff" + buffer.getvalue()).encode("utf-8")
     return StreamingResponse(

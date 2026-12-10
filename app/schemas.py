@@ -43,6 +43,7 @@ class BalanceOut(BaseModel):
     lang: Literal["my", "en"] = "my"
     income: Decimal
     expense: Decimal
+    savings: Decimal = Decimal("0.00")
     balance: Decimal
     monthly_budget: Decimal | None = None
 
@@ -66,6 +67,7 @@ class MonthlySummaryOut(BaseModel):
     currency: str
     income: Decimal
     expense: Decimal
+    savings: Decimal = Decimal("0.00")
     balance: Decimal
     monthly_budget: Decimal | None = None
     budget_percent: float | None = None
@@ -107,3 +109,50 @@ class UserSettingsOut(BaseModel):
     currency: str
     monthly_budget: Decimal | None
     lang: Literal["my", "en"] = "my"
+
+
+class SavingsGoalCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    target_amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+    initial_amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+
+
+class SavingsGoalUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    target_amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
+
+
+class SavingsEntryCreate(BaseModel):
+    action: Literal["deposit", "withdraw"] = "deposit"
+    amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
+    note: str | None = Field(default=None, max_length=255)
+
+
+class SavingsGoalOut(BaseModel):
+    id: int
+    name: str
+    saved_amount: Decimal
+    target_amount: Decimal | None = None
+    percent: float | None = None
+    remaining_amount: Decimal | None = None
+    created_at: datetime
+
+
+class SavingsEntryOut(BaseModel):
+    id: int
+    goal_id: int
+    goal_name: str
+    action: Literal["deposit", "withdraw"]
+    amount: Decimal
+    note: str | None = None
+    created_at: datetime
+
+
+class SavingsOverviewOut(BaseModel):
+    currency: str
+    spendable_balance: Decimal
+    total_saved: Decimal
+    total_target: Decimal | None = None
+    overall_percent: float | None = None
+    goals: list[SavingsGoalOut] = []
+    recent_entries: list[SavingsEntryOut] = []

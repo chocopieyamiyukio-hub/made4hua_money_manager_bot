@@ -29,6 +29,7 @@
       --brand-border: rgba(45, 212, 191, 0.25);
 
       --emerald: #10b981;
+      --emerald-bright: #34d399;
       --emerald-soft: rgba(16, 185, 129, 0.14);
       --amber: #f59e0b;
       --amber-soft: rgba(245, 158, 11, 0.15);
@@ -220,7 +221,7 @@
       flex: 1;
       overflow-y: auto;
       overflow-x: hidden;
-      padding: 16px 14px calc(96px + env(safe-area-inset-bottom, 0px));
+      padding: 16px 14px calc(134px + env(safe-area-inset-bottom, 0px));
       display: flex;
       flex-direction: column;
       gap: 14px;
@@ -302,8 +303,50 @@
     .hero-balance {
       font-size: 26px;
       font-weight: 700;
-      color: var(--text-primary);
+      color: var(--emerald-bright);
+      text-shadow: 0 0 24px rgba(16, 185, 129, 0.22);
       line-height: 1.25;
+    }
+
+    .hero-balance.negative {
+      color: var(--coral);
+      text-shadow: none;
+    }
+
+    .hero-savings-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(52, 211, 153, 0.24);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .hero-savings-strip:hover {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(52, 211, 153, 0.38);
+    }
+
+    .hero-savings-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .hero-savings-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--emerald-bright);
     }
 
     .mini-kpi-grid {
@@ -338,25 +381,26 @@
       text-overflow: ellipsis;
     }
 
-    .text-income { color: var(--emerald); }
+    .text-income { color: var(--emerald-bright); }
+    .text-money-green { color: var(--emerald-bright); }
     .text-expense { color: var(--coral); }
     .text-amber { color: var(--amber); }
     .text-teal { color: var(--accent-mint); }
 
     .quick-actions {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 7px;
     }
 
     .qa-btn {
       background: var(--bg-card-elevated);
       border: 1px solid var(--border-subtle);
       border-radius: 11px;
-      padding: 10px 6px;
+      padding: 9px 4px;
       color: var(--text-primary);
       font-family: inherit;
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 500;
       display: flex;
       flex-direction: column;
@@ -846,7 +890,107 @@
     }
 
     /* ==========================================================================
-       12. BOTTOM NAVIGATION BAR WITH FLOATING "+" BUTTON
+       11B. SAVINGS GOALS VIEW (PIGGY BANK POTS)
+       ========================================================================== */
+    .savings-hero-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .goal-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      transition: border-color 0.15s ease;
+    }
+
+    .goal-card.completed {
+      border-color: rgba(52, 211, 153, 0.35);
+      background:
+        radial-gradient(circle at 95% 10%, rgba(16, 185, 129, 0.1) 0%, transparent 55%),
+        var(--bg-card);
+    }
+
+    .goal-amount-big {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--emerald-bright);
+    }
+
+    .goal-target-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .goal-btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .goal-action-btn {
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: opacity 0.15s ease, transform 0.1s ease;
+    }
+
+    .goal-action-btn:active {
+      transform: scale(0.98);
+    }
+
+    .goal-action-btn.deposit {
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      color: var(--emerald-bright);
+    }
+
+    .goal-action-btn.withdraw {
+      background: var(--bg-card-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+    }
+
+    .goal-action-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .progress-fill.emerald {
+      background: linear-gradient(90deg, #10b981 0%, #34d399 100%);
+    }
+
+    .sav-entry-del {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 5px;
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sav-entry-del:hover {
+      color: var(--coral);
+      background: var(--coral-soft);
+    }
+
+    /* ==========================================================================
+       12. BOTTOM NAVIGATION BAR (5 TABS) + FLOATING "+" BUTTON
        ========================================================================== */
     .bottom-nav {
       position: absolute;
@@ -859,9 +1003,9 @@
       -webkit-backdrop-filter: blur(20px);
       border-top: 1px solid var(--border-subtle);
       display: grid;
-      grid-template-columns: 1fr 1fr 64px 1fr 1fr;
+      grid-template-columns: repeat(5, 1fr);
       align-items: center;
-      padding: 0 6px calc(6px + env(safe-area-inset-bottom, 0px));
+      padding: 0 4px calc(6px + env(safe-area-inset-bottom, 0px));
       z-index: 25;
     }
 
@@ -870,7 +1014,7 @@
       border: none;
       color: var(--text-muted);
       font-family: inherit;
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 500;
       display: flex;
       flex-direction: column;
@@ -880,36 +1024,34 @@
       cursor: pointer;
       padding: 6px 2px;
       transition: color 0.16s ease;
+      white-space: nowrap;
     }
 
     .nav-btn.active {
-      color: var(--accent-mint);
+      color: var(--emerald-bright);
     }
 
-    .nav-fab-wrap {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-    }
-
-    .nav-fab {
+    .floating-fab {
+      position: absolute;
+      right: 16px;
+      bottom: calc(80px + env(safe-area-inset-bottom, 0px));
       width: 48px;
       height: 48px;
       border-radius: 16px;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      background: linear-gradient(135deg, #52796f 0%, #2dd4bf 100%);
-      color: #06131a;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: linear-gradient(135deg, #10b981 0%, #34d399 100%);
+      color: #04130e;
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      box-shadow: 0 8px 22px rgba(45, 212, 191, 0.32);
-      transform: translateY(-10px);
+      box-shadow: 0 10px 26px rgba(16, 185, 129, 0.36);
+      z-index: 26;
       transition: transform 0.15s ease, box-shadow 0.15s ease;
     }
 
-    .nav-fab:active {
-      transform: translateY(-9px) scale(0.95);
+    .floating-fab:active {
+      transform: scale(0.94);
     }
 
     /* ==========================================================================
@@ -1230,28 +1372,32 @@
       <!-- 1. OVERVIEW VIEW -->
       <section class="view-section active" id="view-overview"></section>
 
-      <!-- 2. ANALYTICS VIEW -->
+      <!-- 2. SAVINGS GOALS VIEW -->
+      <section class="view-section" id="view-savings"></section>
+
+      <!-- 3. ANALYTICS VIEW -->
       <section class="view-section" id="view-analytics"></section>
 
-      <!-- 3. BUDGETS VIEW -->
+      <!-- 4. BUDGETS VIEW -->
       <section class="view-section" id="view-budgets"></section>
 
-      <!-- 4. LEDGER VIEW -->
+      <!-- 5. LEDGER VIEW -->
       <section class="view-section" id="view-ledger"></section>
     </div>
 
-    <!-- Bottom Navigation Bar -->
+    <!-- Floating Quick Add Button -->
+    <button class="floating-fab" id="openAddSheetBtn" aria-label="Quick Add">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+    </button>
+
+    <!-- Bottom Navigation Bar (5 Tabs) -->
     <nav class="bottom-nav" id="bottomNav" aria-label="Main Navigation">
       <button class="nav-btn active" data-tab="overview" id="nav-overview"></button>
+      <button class="nav-btn" data-tab="savings" id="nav-savings"></button>
       <button class="nav-btn" data-tab="analytics" id="nav-analytics"></button>
-      <div class="nav-fab-wrap">
-        <button class="nav-fab" id="openAddSheetBtn" aria-label="Add Transaction">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-            <line x1="12" y1="5" x2="12" y2="19"></line>
-            <line x1="5" y1="12" x2="19" y2="12"></line>
-          </svg>
-        </button>
-      </div>
       <button class="nav-btn" data-tab="budgets" id="nav-budgets"></button>
       <button class="nav-btn" data-tab="ledger" id="nav-ledger"></button>
     </nav>
@@ -1321,6 +1467,68 @@
       <button type="button" class="primary-btn" id="saveBudgetBtn"></button>
       <button type="button" class="secondary-btn" id="clearBudgetBtn"></button>
     </div>
+
+    <!-- Bottom Sheet 4: Create / Edit Savings Goal -->
+    <div class="bottom-sheet" id="goalSheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <span class="sheet-title" id="goalSheetTitle"></span>
+        <button class="sheet-close" data-close-sheet aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="form-group">
+        <label class="form-label" id="lblGoalName" for="inputGoalName"></label>
+        <input type="text" id="inputGoalName" class="form-input" maxlength="100" autocomplete="off" />
+        <div class="quick-fill-row" id="goalPresetRow"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" id="lblGoalTarget" for="inputGoalTarget"></label>
+        <input type="text" id="inputGoalTarget" class="form-input amount-input mono" inputmode="decimal" autocomplete="off" />
+      </div>
+      <div class="form-group" id="goalInitialWrap">
+        <label class="form-label" id="lblGoalInitial" for="inputGoalInitial"></label>
+        <input type="text" id="inputGoalInitial" class="form-input amount-input mono" inputmode="decimal" autocomplete="off" />
+      </div>
+      <button type="button" class="primary-btn" id="saveGoalBtn"></button>
+      <button type="button" class="danger-btn" id="deleteGoalBtn" style="display:none;"></button>
+    </div>
+
+    <!-- Bottom Sheet 5: Deposit / Withdraw Savings -->
+    <div class="bottom-sheet" id="savingsTxSheet" role="dialog" aria-modal="true">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <span class="sheet-title" id="savTxSheetTitle"></span>
+        <button class="sheet-close" data-close-sheet aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div class="segmented-toggle">
+        <button type="button" class="seg-btn active income" id="segSavDeposit" data-sav-action="deposit"></button>
+        <button type="button" class="seg-btn expense" id="segSavWithdraw" data-sav-action="withdraw"></button>
+      </div>
+
+      <div class="form-group" id="savGoalPickerWrap">
+        <label class="form-label" id="lblSavPickGoal"></label>
+        <div class="pill-row" id="savGoalPills"></div>
+      </div>
+
+      <div id="savContextBar" class="budget-nums-row" style="background:rgba(16,185,129,0.08); border:1px solid rgba(52,211,153,0.2); padding:9px 12px; border-radius:11px;"></div>
+
+      <div class="form-group">
+        <label class="form-label" id="lblSavAmount" for="inputSavAmount"></label>
+        <input type="text" id="inputSavAmount" class="form-input amount-input mono" inputmode="decimal" autocomplete="off" />
+        <div class="quick-fill-row" id="savQuickAmtRow"></div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" id="lblSavNote" for="inputSavNote"></label>
+        <input type="text" id="inputSavNote" class="form-input" maxlength="255" autocomplete="off" />
+      </div>
+
+      <button type="button" class="primary-btn" id="submitSavTxBtn"></button>
+    </div>
   </main>
 
   <script>
@@ -1334,14 +1542,16 @@
         close: 'ပိတ်ရန်',
         refresh: 'ပြန်ဖတ်ရန်',
         langToast: 'မြန်မာဘာသာသို့ ပြောင်းလဲပြီးပါပြီ',
-        nav: { overview: 'ပင်မ', analytics: 'ခွဲခြမ်းစိတ်ဖြာ', budgets: 'ဘတ်ဂျက်', ledger: 'စာရင်း' },
-        totalBalance: 'စုစုပေါင်း လက်ကျန်ငွေ',
+        nav: { overview: 'ပင်မ', savings: 'စုဗူး', analytics: 'ဂရပ်ဖ်', budgets: 'ဘတ်ဂျက်', ledger: 'စာရင်း' },
+        totalBalance: 'သုံးစွဲနိုင်သော လက်ကျန်ငွေ',
+        totalSavedLabel: 'စုဗူး စုစုပေါင်း',
         savingsRate: (r) => `စုဆောင်းနှုန်း ${r}%`,
         monthlyIncome: 'လစဉ် ဝင်ငွေ',
         monthlyExpense: 'လစဉ် ထွက်ငွေ',
-        addExpense: 'အသုံးစရိတ်',
-        addIncome: 'ဝင်ငွေထည့်',
-        exportCsv: 'CSV ထုတ်ယူ',
+        addExpense: 'ထွက်ငွေ',
+        addIncome: 'ဝင်ငွေ',
+        quickSaveBtn: 'ငွေစုမည်',
+        exportCsv: 'CSV',
         weeklyCashflow: '၇ ရက်အတွင်း ငွေစီးဆင်းမှု',
         incomeLegend: 'ဝင်ငွေ',
         expenseLegend: 'ထွက်ငွေ',
@@ -1394,6 +1604,51 @@
         fbTitle: 'Telegram အကောင့် ချိတ်ဆက်ရန်',
         fbDesc: 'Telegram ပြင်ပမှ ဖွင့်ထားပါသည်။ Bot တွင် /start ပို့ထားသော သင်၏ Telegram ID ကို ထည့်သွင်းပါ။',
         fbBtn: 'ဖွင့်မည်',
+        savHeroTitle: 'စုဗူး စုစုပေါင်း (Total Savings)',
+        savSpendableBadge: (amt) => `သုံးစွဲနိုင်ငွေ ${amt}`,
+        newGoalBtn: '+ စုဗူးအသစ်',
+        depositBtn: '+ ငွေစုမည်',
+        withdrawBtn: '- ပြန်ထုတ်',
+        goalsHead: 'သင်၏ စုဗူးများ (Savings Goals)',
+        noGoals: 'စုဗူး မရှိသေးပါ။ "+ စုဗူးအသစ်" ကိုနှိပ်၍ ရည်မှန်းချက်သတ်မှတ်ပြီး စတင်စုဆောင်းနိုင်ပါသည်။',
+        goalDoneTag: 'ပြည့်ပြီ! 🎉',
+        goalNoTarget: 'Target မသတ်မှတ်ထားပါ',
+        goalNeedMore: (amt) => `လိုအပ်ငွေ ${amt}`,
+        savHistoryHead: 'လတ်တလော စုငွေမှတ်တမ်း',
+        noSavEntries: 'စုငွေမှတ်တမ်း မရှိသေးပါ။',
+        newGoalSheetTitle: 'စုဗူးအသစ် ဖွင့်ရန်',
+        editGoalSheetTitle: 'စုဗူး ပြင်ဆင်ရန်',
+        goalNameLabel: 'စုဗူး အမည်',
+        goalNamePlaceholder: 'ဥပမာ - ဖုန်းအသစ်၊ အရေးပေါ်စုငွေ',
+        goalTargetLabel: (c) => `ရည်မှန်းချက် Target (${c}) — မထည့်လည်းရသည်`,
+        goalTargetPlaceholder: 'ဥပမာ - 1000000',
+        goalInitialLabel: (c) => `စတင်ထည့်မည့် စုငွေ (${c}) — မထည့်လည်းရသည်`,
+        saveGoalBtn: 'စုဗူး သိမ်းမည်',
+        deleteGoalBtn: 'စုဗူး ဖျက်မည် (စုငွေများ လက်ကျန်ထဲ ပြန်ပေါင်းမည်)',
+        goalSavedToast: 'စုဗူး သိမ်းဆည်းပြီးပါပြီ',
+        goalDeletedToast: 'စုဗူး ဖျက်ပြီး လက်ကျန်ငွေထဲ ပြန်ပေါင်းပေးပါပြီ',
+        goalNameRequiredToast: 'စုဗူးအမည် ထည့်သွင်းပါ',
+        savDepositTitle: 'စုဗူးထဲ ငွေထည့်ရန်',
+        savWithdrawTitle: 'စုဗူးမှ ငွေပြန်ထုတ်ရန်',
+        savDepositTab: 'ငွေစုမည် (+)',
+        savWithdrawTab: 'ပြန်ထုတ်မည် (-)',
+        savPickGoalLabel: 'စုဗူး ရွေးချယ်ရန်',
+        savGoalBalLabel: 'စုဗူးလက်ကျန်',
+        savSpendableLabel: 'သုံးစွဲနိုင်ငွေ',
+        savNotePlaceholder: 'ဥပမာ - လစာထဲမှ စုငွေ',
+        savSubmitDeposit: 'စုဗူးထဲ ထည့်မည်',
+        savSubmitWithdraw: 'လက်ကျန်ငွေထဲ ပြန်ထုတ်မည်',
+        savDepositToast: 'စုဗူးထဲ ငွေထည့်ပြီး လက်ကျန်ငွေမှ နှုတ်ပြီးပါပြီ',
+        savWithdrawToast: 'စုဗူးမှ ပြန်ထုတ်ပြီး လက်ကျန်ငွေထဲ ပေါင်းပြီးပါပြီ',
+        savInsufficientToast: 'စုဗူးလက်ကျန်ငွေထက် ပိုထုတ်၍ မရပါ',
+        savEntryDeletedToast: 'စုငွေမှတ်တမ်း ဖျက်ပြီးပါပြီ',
+        goalPresets: [
+          { name: 'ဖုန်းအသစ်', target: '1000000' },
+          { name: 'အရေးပေါ်စုငွေ', target: '500000' },
+          { name: 'ခရီးသွားရန်', target: '300000' },
+          { name: 'အထွေထွေ စုဗူး', target: '' }
+        ],
+        savQuickAmounts: ['5000', '10000', '50000', '100000'],
         weekdays: ['တနင်္လာ', 'အင်္ဂါ', 'ဗုဒ္ဓဟူး', 'ကြာသပတေး', 'သောကြာ', 'စနေ', 'တနင်္ဂနွေ'],
         quickFills: [
           { note: 'ကော်ဖီ', amount: '4500', cat: 'Food' },
@@ -1420,14 +1675,16 @@
         close: 'Close',
         refresh: 'Refresh',
         langToast: 'Switched to English',
-        nav: { overview: 'Overview', analytics: 'Analytics', budgets: 'Budgets', ledger: 'Ledger' },
-        totalBalance: 'Total Net Balance',
+        nav: { overview: 'Home', savings: 'Savings', analytics: 'Charts', budgets: 'Budgets', ledger: 'Ledger' },
+        totalBalance: 'Spendable Net Balance',
+        totalSavedLabel: 'Total Savings',
         savingsRate: (r) => `Savings ${r}%`,
         monthlyIncome: 'Monthly Income',
         monthlyExpense: 'Monthly Expense',
-        addExpense: 'Add Expense',
-        addIncome: 'Add Income',
-        exportCsv: 'Export CSV',
+        addExpense: 'Expense',
+        addIncome: 'Income',
+        quickSaveBtn: 'Save',
+        exportCsv: 'CSV',
         weeklyCashflow: '7-Day Cashflow',
         incomeLegend: 'Income',
         expenseLegend: 'Expense',
@@ -1480,6 +1737,51 @@
         fbTitle: 'Connect Telegram Account',
         fbDesc: 'Opened outside Telegram. Enter your numeric Telegram ID (send /start to the bot first).',
         fbBtn: 'Connect',
+        savHeroTitle: 'Total Piggy Bank Savings',
+        savSpendableBadge: (amt) => `Spendable ${amt}`,
+        newGoalBtn: '+ New Goal',
+        depositBtn: '+ Deposit',
+        withdrawBtn: '- Withdraw',
+        goalsHead: 'Savings Goals',
+        noGoals: 'No savings goals yet. Tap "+ New Goal" to create a savings pot and start saving.',
+        goalDoneTag: 'Reached! 🎉',
+        goalNoTarget: 'Open-ended pot',
+        goalNeedMore: (amt) => `${amt} to go`,
+        savHistoryHead: 'Recent Savings Activity',
+        noSavEntries: 'No savings deposits or withdrawals yet.',
+        newGoalSheetTitle: 'New Savings Goal',
+        editGoalSheetTitle: 'Edit Savings Goal',
+        goalNameLabel: 'Goal Name',
+        goalNamePlaceholder: 'e.g. New Phone, Emergency Fund',
+        goalTargetLabel: (c) => `Target Amount (${c}) — Optional`,
+        goalTargetPlaceholder: 'e.g. 1000000',
+        goalInitialLabel: (c) => `Initial Deposit (${c}) — Optional`,
+        saveGoalBtn: 'Save Goal',
+        deleteGoalBtn: 'Delete Goal (Return Saved Funds to Balance)',
+        goalSavedToast: 'Savings goal saved',
+        goalDeletedToast: 'Goal deleted · Saved funds returned to balance',
+        goalNameRequiredToast: 'Please enter a goal name',
+        savDepositTitle: 'Save to Piggy Bank',
+        savWithdrawTitle: 'Withdraw to Balance',
+        savDepositTab: 'Deposit (+)',
+        savWithdrawTab: 'Withdraw (-)',
+        savPickGoalLabel: 'Select Savings Goal',
+        savGoalBalLabel: 'Goal Saved',
+        savSpendableLabel: 'Spendable',
+        savNotePlaceholder: 'e.g. Monthly savings transfer',
+        savSubmitDeposit: 'Deposit to Goal',
+        savSubmitWithdraw: 'Withdraw to Balance',
+        savDepositToast: 'Deposited to savings & deducted from balance',
+        savWithdrawToast: 'Withdrawn from savings back to balance',
+        savInsufficientToast: 'Cannot withdraw more than saved in this goal',
+        savEntryDeletedToast: 'Savings entry removed',
+        goalPresets: [
+          { name: 'New Phone', target: '1000000' },
+          { name: 'Emergency Fund', target: '500000' },
+          { name: 'Travel', target: '300000' },
+          { name: 'General Savings', target: '' }
+        ],
+        savQuickAmounts: ['5000', '10000', '50000', '100000'],
         weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
         quickFills: [
           { note: 'Coffee', amount: '4500', cat: 'Food' },
@@ -1524,10 +1826,11 @@
     };
 
     const NAV_ICONS = {
-      overview:  '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect></svg>',
-      analytics: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path><path d="M22 12A10 10 0 0 0 12 2v10z"></path></svg>',
-      budgets:   '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>',
-      ledger:    '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>'
+      overview:  '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect></svg>',
+      savings:   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"></path><path d="M2 9v1c0 1.1.9 2 2 2h1"></path><path d="M16 11h.01"></path></svg>',
+      analytics: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path><path d="M22 12A10 10 0 0 0 12 2v10z"></path></svg>',
+      budgets:   '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>',
+      ledger:    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>'
     };
 
     /* ==========================================================================
@@ -1557,7 +1860,8 @@
       lang: 'my',
       currency: 'MMK',
       activeTab: 'overview',
-      balance: { income: 0, expense: 0, balance: 0 },
+      balance: { income: 0, expense: 0, savings: 0, balance: 0 },
+      savingsOverview: { total_saved: 0, total_target: null, overall_percent: null, spendable_balance: 0, goals: [], recent_entries: [] },
       currentMonthSummary: null,
       analyticsPeriod: 'month', // 'month' | 'all'
       analyticsYear: nowInit.year,
@@ -1576,7 +1880,10 @@
       inspectCatId: null,
       editingBudgetMode: null, // 'overall' | 'category'
       editingBudgetCatId: null,
-      editingBudgetCatName: ''
+      editingBudgetCatName: '',
+      editingGoalId: null, // null = create new goal, number = edit existing
+      savTxGoalId: null,
+      savTxAction: 'deposit' // 'deposit' | 'withdraw'
     };
 
     function hapticImpact(style = 'light') {
@@ -1644,12 +1951,13 @@
       const curM = curNow.month;
 
       try {
-        const [balRes, sumRes, budRes, catRes, txRes] = await Promise.all([
+        const [balRes, sumRes, budRes, catRes, txRes, savRes] = await Promise.all([
           fetch(`/api/users/${tid}/balance`),
           fetch(`/api/users/${tid}/summary?year=${curY}&month=${curM}&period=month`),
           fetch(`/api/users/${tid}/budgets?year=${curY}&month=${curM}`),
           fetch(`/api/users/${tid}/categories`),
-          fetch(`/api/users/${tid}/transactions?limit=250`)
+          fetch(`/api/users/${tid}/transactions?limit=250`),
+          fetch(`/api/users/${tid}/savings`)
         ]);
 
         if (balRes.status === 404) {
@@ -1664,12 +1972,13 @@
 
         if (!balRes.ok) throw new Error('Sync error');
 
-        const [bal, sum, bud, cats, txs] = await Promise.all([
+        const [bal, sum, bud, cats, txs, sav] = await Promise.all([
           balRes.json(),
           sumRes.json(),
           budRes.json(),
           catRes.json(),
-          txRes.json()
+          txRes.json(),
+          savRes.ok ? savRes.json() : Promise.resolve(null)
         ]);
 
         state.userMissing = false;
@@ -1679,6 +1988,9 @@
           state.lang = bal.lang;
         }
         state.balance = bal;
+        if (sav) {
+          state.savingsOverview = sav;
+        }
         state.currentMonthSummary = sum;
         state.budgetsOverview = bud;
         state.categories = {
@@ -1730,7 +2042,7 @@
       document.getElementById('fbDesc').textContent = dict.fbDesc;
       document.getElementById('fbSubmitBtn').textContent = dict.fbBtn;
 
-      ['overview', 'analytics', 'budgets', 'ledger'].forEach(tab => {
+      ['overview', 'savings', 'analytics', 'budgets', 'ledger'].forEach(tab => {
         const btn = document.getElementById(`nav-${tab}`);
         btn.classList.toggle('active', state.activeTab === tab);
         btn.innerHTML = `${NAV_ICONS[tab]}<span>${dict.nav[tab]}</span>`;
@@ -1740,6 +2052,7 @@
       if (!state.telegramId) return;
 
       renderOverview();
+      renderSavings();
       renderAnalytics();
       renderBudgets();
       renderLedger();
@@ -1824,6 +2137,8 @@
       }).join('');
 
       const recent5 = state.transactions.slice(0, 5).map(renderTxRow).join('');
+      const netBal = Number(state.balance.balance || 0);
+      const totalSaved = Number(state.savingsOverview?.total_saved ?? state.balance.savings ?? 0);
 
       el.innerHTML = `
         <div class="hero-card">
@@ -1831,11 +2146,21 @@
             <span class="hero-label">${escapeHTML(dict.totalBalance)}</span>
             <span class="savings-badge tabular">${escapeHTML(dict.savingsRate(savingsRate))}</span>
           </div>
-          <div class="hero-balance mono">${escapeHTML(fmtAmount(state.balance.balance))}</div>
+          <div class="hero-balance mono ${netBal < 0 ? 'negative' : ''}">${escapeHTML(fmtAmount(netBal))}</div>
+          <div class="hero-savings-strip" data-jump-tab="savings">
+            <div class="hero-savings-left">
+              <span style="color:#34d399; display:inline-flex;">${NAV_ICONS.savings}</span>
+              <span>${escapeHTML(dict.totalSavedLabel)}</span>
+            </div>
+            <div class="hero-savings-right mono">
+              <span>${escapeHTML(fmtAmount(totalSaved))}</span>
+              <span style="color:var(--text-secondary); font-size:15px;">›</span>
+            </div>
+          </div>
           <div class="mini-kpi-grid">
             <div class="mini-kpi">
               <div class="mini-kpi-head">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.5"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
                 <span>${escapeHTML(dict.monthlyIncome)}</span>
               </div>
               <div class="mini-kpi-val mono text-income">+${escapeHTML(fmtAmount(mInc))}</div>
@@ -1854,8 +2179,12 @@
               <span>${escapeHTML(dict.addExpense)}</span>
             </button>
             <button type="button" class="qa-btn" data-quick-add="income">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
               <span>${escapeHTML(dict.addIncome)}</span>
+            </button>
+            <button type="button" class="qa-btn" data-quick-save>
+              <span style="color:#34d399; display:inline-flex;">${NAV_ICONS.savings}</span>
+              <span>${escapeHTML(dict.quickSaveBtn)}</span>
             </button>
             <button type="button" class="qa-btn" data-export-csv>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
@@ -1885,6 +2214,156 @@
             <button type="button" class="section-link" data-jump-tab="ledger">${escapeHTML(dict.viewAll)}</button>
           </div>
           <div class="tx-list">${recent5 || `<div class="empty-state">${escapeHTML(dict.noTx)}</div>`}</div>
+        </div>
+      `;
+    }
+
+    /* --- 5.1B SAVINGS GOALS VIEW --- */
+    function renderSavings() {
+      const dict = t();
+      const el = document.getElementById('view-savings');
+
+      if (state.loading) {
+        el.innerHTML = `
+          <div class="hero-card">
+            <div class="skeleton" style="width:50%; height:14px;"></div>
+            <div class="skeleton" style="width:70%; height:30px;"></div>
+          </div>
+          <div class="card"><div class="skeleton" style="height:110px;"></div></div>
+        `;
+        return;
+      }
+
+      if (state.userMissing) {
+        el.innerHTML = `<div class="card"><div class="empty-state">${escapeHTML(dict.userNotFound)}</div></div>`;
+        return;
+      }
+
+      const sav = state.savingsOverview || { total_saved: 0, total_target: null, overall_percent: null, goals: [], recent_entries: [] };
+      const totalSaved = Number(sav.total_saved || 0);
+      const totalTarget = sav.total_target ? Number(sav.total_target) : 0;
+      const spendable = Number(state.balance?.balance ?? sav.spendable_balance ?? 0);
+      const hasOverallTarget = totalTarget > 0;
+      const overallPct = hasOverallTarget ? Math.round((totalSaved / totalTarget) * 100) : 0;
+      const overallBarW = Math.min(100, overallPct);
+
+      const overallTargetHtml = hasOverallTarget ? `
+        <div class="progress-track" style="height:8px;">
+          <div class="progress-fill emerald" style="width:${overallBarW}%"></div>
+        </div>
+        <div class="budget-nums-row mono">
+          <span class="text-money-green">${overallPct}%</span>
+          <span>${escapeHTML(fmtAmount(totalSaved))} / ${escapeHTML(fmtAmount(totalTarget))}</span>
+        </div>
+      ` : '';
+
+      const goals = sav.goals || [];
+      const goalsHtml = goals.map(g => {
+        const gSaved = Number(g.saved_amount || 0);
+        const gTarget = g.target_amount ? Number(g.target_amount) : 0;
+        const hasTarget = gTarget > 0;
+        const pct = hasTarget ? Math.round((gSaved / gTarget) * 100) : 0;
+        const barW = hasTarget ? Math.min(100, pct) : 0;
+        const isDone = hasTarget && gSaved >= gTarget;
+        const rem = hasTarget ? Math.max(0, gTarget - gSaved) : 0;
+
+        const badgeTxt = !hasTarget
+          ? dict.goalNoTarget
+          : (isDone ? `${pct}% • ${dict.goalDoneTag}` : `${pct}%`);
+        const badgeCls = !hasTarget ? 'muted' : '';
+
+        return `
+          <div class="goal-card ${isDone ? 'completed' : ''}">
+            <div class="budget-card-top">
+              <div class="budget-cat-left">
+                <div class="tx-icon" style="width:36px; height:36px; background:rgba(16, 185, 129, 0.15); color:#34d399;">
+                  ${NAV_ICONS.savings}
+                </div>
+                <div>
+                  <div style="font-size:13.5px; font-weight:600;">${escapeHTML(g.name)}</div>
+                  <span class="badge-pill ${badgeCls} tabular">${escapeHTML(badgeTxt)}</span>
+                </div>
+              </div>
+              <button type="button" class="edit-budget-btn" data-edit-goal="${Number(g.id)}">${escapeHTML(dict.edit)}</button>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; flex-wrap:wrap;">
+              <div class="goal-amount-big mono">${escapeHTML(fmtAmount(gSaved))}</div>
+              ${hasTarget ? `<div class="goal-target-sub mono">/ ${escapeHTML(fmtAmount(gTarget))}</div>` : ''}
+            </div>
+
+            ${hasTarget ? `
+              <div class="progress-track" style="height:8px;">
+                <div class="progress-fill emerald" style="width:${barW}%"></div>
+              </div>
+              ${!isDone ? `<div class="budget-nums-row"><span style="font-size:11px;">${escapeHTML(dict.goalNeedMore(fmtAmount(rem)))}</span></div>` : ''}
+            ` : ''}
+
+            <div class="goal-btn-row">
+              <button type="button" class="goal-action-btn deposit" data-goal-tx="${Number(g.id)}" data-goal-action="deposit">
+                ${escapeHTML(dict.depositBtn)}
+              </button>
+              <button type="button" class="goal-action-btn withdraw" data-goal-tx="${Number(g.id)}" data-goal-action="withdraw" ${gSaved <= 0 ? 'disabled' : ''}>
+                ${escapeHTML(dict.withdrawBtn)}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const entries = sav.recent_entries || [];
+      const entriesHtml = entries.map(e => {
+        const isDep = e.action !== 'withdraw';
+        const titleTxt = e.note ? `${e.goal_name} • ${e.note}` : e.goal_name;
+        return `
+          <div class="tx-item" style="cursor:default;">
+            <div class="tx-icon" style="background:${isDep ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)'}; color:${isDep ? '#34d399' : '#f59e0b'};">
+              ${NAV_ICONS.savings}
+            </div>
+            <div class="tx-info">
+              <div class="tx-note">${escapeHTML(titleTxt)}</div>
+              <div class="tx-meta tabular">${escapeHTML(formatDateShort(e.created_at))}</div>
+            </div>
+            <div class="tx-amount mono ${isDep ? 'text-money-green' : 'text-amber'}">
+              ${isDep ? '+' : '-'}${escapeHTML(fmtAmount(e.amount))}
+            </div>
+            <button type="button" class="sav-entry-del" data-del-sav-entry="${Number(e.id)}" aria-label="Delete">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg>
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      el.innerHTML = `
+        <div class="hero-card">
+          <div class="hero-top">
+            <span class="hero-label">${escapeHTML(dict.savHeroTitle)}</span>
+            <span class="savings-badge tabular ${spendable < 0 ? 'text-expense' : ''}">${escapeHTML(dict.savSpendableBadge(fmtAmount(spendable)))}</span>
+          </div>
+          <div class="hero-balance mono">${escapeHTML(fmtAmount(totalSaved))}</div>
+          ${overallTargetHtml}
+          <div class="savings-hero-actions">
+            <button type="button" class="primary-btn" style="padding:10px 12px; font-size:12.5px;" data-open-new-goal>
+              ${escapeHTML(dict.newGoalBtn)}
+            </button>
+            <button type="button" class="secondary-btn" style="padding:10px 12px; font-size:12.5px; color:var(--emerald-bright); border-color:rgba(52,211,153,0.3);" data-quick-save>
+              ${escapeHTML(dict.depositBtn)}
+            </button>
+          </div>
+        </div>
+
+        <div class="section-head" style="margin-bottom:-4px; padding:0 2px;">
+          <span class="section-title">${escapeHTML(dict.goalsHead)}</span>
+        </div>
+        ${goalsHtml || `<div class="card"><div class="empty-state">${escapeHTML(dict.noGoals)}</div></div>`}
+
+        <div class="card">
+          <div class="section-head">
+            <span class="section-title">${escapeHTML(dict.savHistoryHead)}</span>
+          </div>
+          <div class="tx-list">
+            ${entriesHtml || `<div class="empty-state">${escapeHTML(dict.noSavEntries)}</div>`}
+          </div>
         </div>
       `;
     }
@@ -2008,7 +2487,7 @@
           <div class="progress-fill ${overallCls}" style="width:${barPct}%"></div>
         </div>
         <div class="budget-nums-row">
-          <span>${remaining >= 0 ? escapeHTML(dict.remaining) : escapeHTML(dict.overBudget)}: <strong class="mono ${remaining >= 0 ? 'text-teal' : 'text-expense'}">${escapeHTML(fmtAmount(Math.abs(remaining)))}</strong></span>
+          <span>${remaining >= 0 ? escapeHTML(dict.remaining) : escapeHTML(dict.overBudget)}: <strong class="mono ${remaining >= 0 ? 'text-money-green' : 'text-expense'}">${escapeHTML(fmtAmount(Math.abs(remaining)))}</strong></span>
           <span class="mono">${escapeHTML(fmtAmount(totalSpent))} / ${escapeHTML(fmtAmount(totalBudget))}</span>
         </div>
       ` : `
@@ -2157,12 +2636,108 @@
     const addSheet = document.getElementById('addSheet');
     const inspectSheet = document.getElementById('inspectSheet');
     const budgetSheet = document.getElementById('budgetSheet');
+    const goalSheet = document.getElementById('goalSheet');
+    const savingsTxSheet = document.getElementById('savingsTxSheet');
 
     function closeAllSheets() {
       backdrop.classList.remove('open');
       addSheet.classList.remove('open');
       inspectSheet.classList.remove('open');
       budgetSheet.classList.remove('open');
+      goalSheet.classList.remove('open');
+      savingsTxSheet.classList.remove('open');
+    }
+
+    function openGoalSheet(goalId = null) {
+      if (!state.telegramId) return;
+      hapticImpact('light');
+      const dict = t();
+      const goals = state.savingsOverview?.goals || [];
+      const existing = goalId !== null ? goals.find(g => Number(g.id) === Number(goalId)) : null;
+
+      state.editingGoalId = existing ? existing.id : null;
+      document.getElementById('goalSheetTitle').textContent = existing ? dict.editGoalSheetTitle : dict.newGoalSheetTitle;
+      document.getElementById('lblGoalName').textContent = dict.goalNameLabel;
+      document.getElementById('inputGoalName').placeholder = dict.goalNamePlaceholder;
+      document.getElementById('inputGoalName').value = existing ? existing.name : '';
+
+      document.getElementById('lblGoalTarget').textContent = dict.goalTargetLabel(state.currency);
+      document.getElementById('inputGoalTarget').placeholder = dict.goalTargetPlaceholder;
+      document.getElementById('inputGoalTarget').value = (existing && existing.target_amount) ? Number(existing.target_amount) : '';
+
+      document.getElementById('goalInitialWrap').style.display = existing ? 'none' : 'flex';
+      document.getElementById('lblGoalInitial').textContent = dict.goalInitialLabel(state.currency);
+      document.getElementById('inputGoalInitial').placeholder = dict.amountPlaceholder;
+      document.getElementById('inputGoalInitial').value = '';
+
+      document.getElementById('goalPresetRow').style.display = existing ? 'none' : 'flex';
+      document.getElementById('goalPresetRow').innerHTML = dict.goalPresets.map((p, idx) =>
+        `<button type="button" class="quick-fill-chip" data-goal-preset="${idx}">${escapeHTML(p.name)}</button>`
+      ).join('');
+
+      document.getElementById('saveGoalBtn').textContent = dict.saveGoalBtn;
+      const delBtn = document.getElementById('deleteGoalBtn');
+      delBtn.style.display = existing ? 'block' : 'none';
+      delBtn.textContent = dict.deleteGoalBtn;
+
+      backdrop.classList.add('open');
+      goalSheet.classList.add('open');
+      setTimeout(() => document.getElementById('inputGoalName').focus(), 180);
+    }
+
+    function openSavingsTxSheet(goalId = null, action = 'deposit') {
+      if (!state.telegramId) return;
+      const goals = state.savingsOverview?.goals || [];
+      if (goals.length === 0) {
+        openGoalSheet(null);
+        return;
+      }
+      hapticImpact('light');
+      const targetGoal = (goalId !== null && goals.find(g => Number(g.id) === Number(goalId))) || goals[0];
+      state.savTxGoalId = targetGoal.id;
+      state.savTxAction = action === 'withdraw' ? 'withdraw' : 'deposit';
+      document.getElementById('inputSavAmount').value = '';
+      document.getElementById('inputSavNote').value = '';
+      renderSavingsTxSheetUI();
+      backdrop.classList.add('open');
+      savingsTxSheet.classList.add('open');
+      setTimeout(() => document.getElementById('inputSavAmount').focus(), 180);
+    }
+
+    function renderSavingsTxSheetUI() {
+      const dict = t();
+      const goals = state.savingsOverview?.goals || [];
+      const activeGoal = goals.find(g => Number(g.id) === Number(state.savTxGoalId)) || goals[0];
+      if (activeGoal) state.savTxGoalId = activeGoal.id;
+
+      const isDep = state.savTxAction !== 'withdraw';
+      document.getElementById('savTxSheetTitle').textContent = isDep ? dict.savDepositTitle : dict.savWithdrawTitle;
+      document.getElementById('segSavDeposit').textContent = dict.savDepositTab;
+      document.getElementById('segSavWithdraw').textContent = dict.savWithdrawTab;
+      document.getElementById('segSavDeposit').classList.toggle('active', isDep);
+      document.getElementById('segSavWithdraw').classList.toggle('active', !isDep);
+
+      document.getElementById('lblSavPickGoal').textContent = dict.savPickGoalLabel;
+      document.getElementById('savGoalPills').innerHTML = goals.map(g =>
+        `<button type="button" class="filter-pill ${Number(g.id) === Number(state.savTxGoalId) ? 'active' : ''}" data-pick-sav-goal="${Number(g.id)}">${escapeHTML(g.name)}</button>`
+      ).join('');
+
+      const gSaved = activeGoal ? Number(activeGoal.saved_amount || 0) : 0;
+      const spendable = Number(state.balance?.balance ?? 0);
+      document.getElementById('savContextBar').innerHTML = `
+        <span>${escapeHTML(dict.savGoalBalLabel)}: <strong class="mono text-money-green">${escapeHTML(fmtAmount(gSaved))}</strong></span>
+        <span>${escapeHTML(dict.savSpendableLabel)}: <strong class="mono ${spendable < 0 ? 'text-expense' : 'text-money-green'}">${escapeHTML(fmtAmount(spendable))}</strong></span>
+      `;
+
+      document.getElementById('lblSavAmount').textContent = dict.amountLabel(state.currency);
+      document.getElementById('inputSavAmount').placeholder = dict.amountPlaceholder;
+      document.getElementById('savQuickAmtRow').innerHTML = dict.savQuickAmounts.map(amt =>
+        `<button type="button" class="quick-fill-chip" data-sav-qamt="${escapeHTML(amt)}">+${Number(amt).toLocaleString('en-US')}</button>`
+      ).join('');
+
+      document.getElementById('lblSavNote').textContent = dict.noteLabel;
+      document.getElementById('inputSavNote').placeholder = dict.savNotePlaceholder;
+      document.getElementById('submitSavTxBtn').textContent = isDep ? dict.savSubmitDeposit : dict.savSubmitWithdraw;
     }
 
     function openAddSheet(defaultType = 'expense') {
@@ -2356,7 +2931,13 @@
       });
     });
 
-    document.getElementById('openAddSheetBtn').addEventListener('click', () => openAddSheet('expense'));
+    document.getElementById('openAddSheetBtn').addEventListener('click', () => {
+      if (state.activeTab === 'savings') {
+        openSavingsTxSheet(null, 'deposit');
+      } else {
+        openAddSheet('expense');
+      }
+    });
     backdrop.addEventListener('click', closeAllSheets);
     document.querySelectorAll('[data-close-sheet]').forEach(b => b.addEventListener('click', closeAllSheets));
 
@@ -2377,6 +2958,38 @@
     document.getElementById('appContent').addEventListener('click', async (e) => {
       const quickAdd = e.target.closest('[data-quick-add]');
       if (quickAdd) { openAddSheet(quickAdd.dataset.quickAdd); return; }
+
+      const quickSave = e.target.closest('[data-quick-save]');
+      if (quickSave) { openSavingsTxSheet(null, 'deposit'); return; }
+
+      const openNewGoal = e.target.closest('[data-open-new-goal]');
+      if (openNewGoal) { openGoalSheet(null); return; }
+
+      const editGoalEl = e.target.closest('[data-edit-goal]');
+      if (editGoalEl) { openGoalSheet(Number(editGoalEl.dataset.editGoal)); return; }
+
+      const goalTxEl = e.target.closest('[data-goal-tx]');
+      if (goalTxEl) {
+        openSavingsTxSheet(Number(goalTxEl.dataset.goalTx), goalTxEl.dataset.goalAction || 'deposit');
+        return;
+      }
+
+      const delSavEl = e.target.closest('[data-del-sav-entry]');
+      if (delSavEl && state.telegramId) {
+        hapticImpact('light');
+        const entryId = Number(delSavEl.dataset.delSavEntry);
+        const res = await fetch(`/api/users/${encodeURIComponent(state.telegramId)}/savings/entries/${entryId}`, {
+          method: 'DELETE'
+        });
+        if (res.ok) {
+          hapticNotify('success');
+          showToast(t().savEntryDeletedToast);
+          await loadAllData(false);
+        } else {
+          hapticNotify('error');
+        }
+        return;
+      }
 
       const expBtn = e.target.closest('[data-export-csv]');
       if (expBtn) { triggerExportCSV(); return; }
@@ -2659,6 +3272,172 @@
 
     document.getElementById('clearBudgetBtn').addEventListener('click', () => {
       submitBudgetValue(null);
+    });
+
+    // Goal Sheet & Savings Transaction Sheet handlers
+    goalSheet.addEventListener('click', (e) => {
+      const presetBtn = e.target.closest('[data-goal-preset]');
+      if (presetBtn) {
+        hapticSelect();
+        const preset = t().goalPresets[Number(presetBtn.dataset.goalPreset)];
+        if (preset) {
+          document.getElementById('inputGoalName').value = preset.name;
+          if (preset.target) document.getElementById('inputGoalTarget').value = preset.target;
+        }
+      }
+    });
+
+    document.getElementById('saveGoalBtn').addEventListener('click', async () => {
+      if (!state.telegramId) return;
+      const name = document.getElementById('inputGoalName').value.trim();
+      if (!name) {
+        showToast(t().goalNameRequiredToast);
+        return;
+      }
+      const rawTarget = convertMyanmarDigits(document.getElementById('inputGoalTarget').value).replace(/,/g, '').trim();
+      let targetVal = null;
+      if (rawTarget) {
+        const parsed = parseFloat(rawTarget);
+        if (isNaN(parsed) || parsed < 0 || parsed >= 10000000000) {
+          showToast(t().invalidAmountToast);
+          return;
+        }
+        targetVal = parsed > 0 ? parsed.toFixed(2) : null;
+      }
+
+      const tid = encodeURIComponent(state.telegramId);
+      const btn = document.getElementById('saveGoalBtn');
+      btn.disabled = true;
+
+      try {
+        let res;
+        if (state.editingGoalId !== null) {
+          res = await fetch(`/api/users/${tid}/savings/goals/${state.editingGoalId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, target_amount: targetVal })
+          });
+        } else {
+          const rawInit = convertMyanmarDigits(document.getElementById('inputGoalInitial').value).replace(/,/g, '').trim();
+          let initVal = null;
+          if (rawInit) {
+            const parsedInit = parseFloat(rawInit);
+            if (isNaN(parsedInit) || parsedInit < 0 || parsedInit >= 10000000000) {
+              showToast(t().invalidAmountToast);
+              btn.disabled = false;
+              return;
+            }
+            initVal = parsedInit > 0 ? parsedInit.toFixed(2) : null;
+          }
+          res = await fetch(`/api/users/${tid}/savings/goals`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, target_amount: targetVal, initial_amount: initVal })
+          });
+        }
+        if (!res.ok) throw new Error();
+        hapticNotify('success');
+        closeAllSheets();
+        state.activeTab = 'savings';
+        showToast(t().goalSavedToast);
+        await loadAllData(false);
+      } catch {
+        hapticNotify('error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('deleteGoalBtn').addEventListener('click', async () => {
+      if (!state.telegramId || state.editingGoalId === null) return;
+      const tid = encodeURIComponent(state.telegramId);
+      const res = await fetch(`/api/users/${tid}/savings/goals/${state.editingGoalId}`, {
+        method: 'DELETE'
+      });
+      if (res.ok) {
+        hapticNotify('success');
+        closeAllSheets();
+        showToast(t().goalDeletedToast);
+        await loadAllData(false);
+      } else {
+        hapticNotify('error');
+      }
+    });
+
+    document.getElementById('segSavDeposit').addEventListener('click', () => {
+      hapticSelect();
+      state.savTxAction = 'deposit';
+      renderSavingsTxSheetUI();
+    });
+
+    document.getElementById('segSavWithdraw').addEventListener('click', () => {
+      hapticSelect();
+      state.savTxAction = 'withdraw';
+      renderSavingsTxSheetUI();
+    });
+
+    savingsTxSheet.addEventListener('click', (e) => {
+      const pickGoal = e.target.closest('[data-pick-sav-goal]');
+      if (pickGoal) {
+        hapticSelect();
+        state.savTxGoalId = Number(pickGoal.dataset.pickSavGoal);
+        renderSavingsTxSheetUI();
+        return;
+      }
+      const qAmt = e.target.closest('[data-sav-qamt]');
+      if (qAmt) {
+        hapticSelect();
+        document.getElementById('inputSavAmount').value = qAmt.dataset.savQamt;
+      }
+    });
+
+    document.getElementById('submitSavTxBtn').addEventListener('click', async () => {
+      if (!state.telegramId || !state.savTxGoalId) return;
+      const rawAmt = convertMyanmarDigits(document.getElementById('inputSavAmount').value).replace(/,/g, '').trim();
+      const amount = parseFloat(rawAmt);
+      if (isNaN(amount) || amount <= 0 || amount >= 10000000000) {
+        showToast(t().invalidAmountToast);
+        return;
+      }
+
+      if (state.savTxAction === 'withdraw') {
+        const activeGoal = (state.savingsOverview?.goals || []).find(g => Number(g.id) === Number(state.savTxGoalId));
+        const avail = activeGoal ? Number(activeGoal.saved_amount || 0) : 0;
+        if (amount > avail) {
+          hapticNotify('error');
+          showToast(t().savInsufficientToast);
+          return;
+        }
+      }
+
+      const note = document.getElementById('inputSavNote').value.trim() || null;
+      const btn = document.getElementById('submitSavTxBtn');
+      btn.disabled = true;
+
+      try {
+        const res = await fetch(`/api/users/${encodeURIComponent(state.telegramId)}/savings/goals/${state.savTxGoalId}/entries`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: state.savTxAction,
+            amount: amount.toFixed(2),
+            note
+          })
+        });
+        if (!res.ok) {
+          showToast(t().savInsufficientToast);
+          hapticNotify('error');
+          return;
+        }
+        hapticNotify('success');
+        closeAllSheets();
+        showToast(state.savTxAction === 'withdraw' ? t().savWithdrawToast : t().savDepositToast);
+        await loadAllData(false);
+      } catch {
+        hapticNotify('error');
+      } finally {
+        btn.disabled = false;
+      }
     });
 
     /* ==========================================================================

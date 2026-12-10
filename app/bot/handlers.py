@@ -18,7 +18,7 @@ from aiogram.types import (
 )
 
 from app import crud
-from app.bot.parser import MYANMAR_DIGITS, parse_message
+from app.bot.parser import AMOUNT_PATTERN, MYANMAR_DIGITS, _to_decimal, parse_message
 from app.config import WEBHOOK_URL, to_local_dt
 from app.database import SessionLocal, init_db
 
@@ -62,15 +62,19 @@ CATEGORY_LABELS = {
 BOT_TEXT = {
     "my": {
         "rk_summary": "လစဉ် အကျဉ်းချုပ်",
+        "rk_savings": "စုဗူး / စုငွေ",
         "rk_budget": "ဘတ်ဂျက် စစ်ဆေးရန်",
         "rk_ledger": "ငွေစာရင်း မှတ်တမ်း",
+        "rk_balance": "လက်ကျန်ငွေ",
         "rk_export": "CSV ထုတ်ယူရန်",
-        "placeholder": 'ဥပမာ - "ကော်ဖီ ၄၅၀၀" သို့မဟုတ် "+လစာ ၃၀၀၀၀၀"',
+        "placeholder": 'ဥပမာ - "ကော်ဖီ ၄၅၀၀"၊ "+လစာ ၃၀၀၀၀၀"၊ "စုငွေ ၅၀၀၀၀"',
         "open_app": "Piggy Bank ဖွင့်ရန်",
         "manage_app": "Piggy Bank တွင် ပြင်ဆင်ရန်",
         "welcome_title": "Piggy Bank ငွေကြေးအကျဉ်းချုပ်",
-        "welcome_intro": "မင်္ဂလာပါ။ သင့်ဝင်ငွေနှင့် အသုံးစရိတ်များကို မြန်မာ သို့မဟုတ် အင်္ဂလိပ်ဘာသာဖြင့် အလွယ်တကူ စာရင်းသွင်းနိုင်ပါသည်။",
-        "net_balance": "လက်ကျန်ငွေ",
+        "welcome_intro": "မင်္ဂလာပါ။ ဝင်ငွေ၊ အသုံးစရိတ် နှင့် စုငွေများကို မြန်မာ သို့မဟုတ် အင်္ဂလိပ်ဘာသာဖြင့် အလွယ်တကူ စာရင်းသွင်းနိုင်ပါသည်။",
+        "net_balance": "သုံးစွဲနိုင်သော လက်ကျန်ငွေ",
+        "total_savings": "စုဗူး စုစုပေါင်း",
+        "monthly_savings": "ယခုလ စုငွေ",
         "monthly_income": "လစဉ် ဝင်ငွေ",
         "monthly_expense": "လစဉ် ထွက်ငွေ",
         "total_income": "စုစုပေါင်း ဝင်ငွေ",
@@ -79,7 +83,7 @@ BOT_TEXT = {
         "examples_head": "စာရင်းသွင်းနည်း ဥပမာများ",
         "commands_head": "ညွှန်ကြားချက်များ",
         "miniapp_card_title": "Piggy Bank နှင့် ဘာသာစကား",
-        "miniapp_card_body": "ဂရပ်ဖ်များကြည့်ရှုရန်၊ ကဏ္ဍအလိုက် ဘတ်ဂျက်သတ်မှတ်ရန် နှင့် စာရင်းပြင်ဆင်ရန် Piggy Bank ကိုဖွင့်ပါ။",
+        "miniapp_card_body": "ဂရပ်ဖ်များကြည့်ရှုရန်၊ စုဗူး (Savings Goals) များစီမံရန်၊ ဘတ်ဂျက်သတ်မှတ်ရန် နှင့် စာရင်းပြင်ဆင်ရန် Piggy Bank ကိုဖွင့်ပါ။",
         "balance_title": "လက်ရှိ စာရင်းအခြေအနေ",
         "today_title": "ယနေ့ စာရင်းအကျဉ်းချုပ်",
         "week_title": "၇ ရက်အတွင်း စာရင်းအကျဉ်းချုပ်",
@@ -116,19 +120,35 @@ BOT_TEXT = {
         "delete_btn": "ဖျက်မည်",
         "deleted_inline": "စာရင်းဖျက်ပြီးပါပြီ · လက်ကျန်ငွေ <b>{bal}</b> သို့ ပြန်လည်ပြင်ဆင်ပြီး",
         "unknown_cmd": "ညွှန်ကြားချက် မမှန်ကန်ပါ။ /help ကိုနှိပ်၍ ကြည့်ရှုနိုင်ပါသည်။",
-        "unrecognized": "<b>ငွေပမာဏ မတွေ့ရှိပါ</b>\n\nဥပမာ -\n· <code>ကော်ဖီ ၄၅၀၀</code>  သို့မဟုတ်  <code>Grab ၆၀၀၀</code>\n· <code>+လစာ ၃၀၀၀၀၀</code>  သို့မဟုတ်  <code>-5000 lunch</code>",
+        "unrecognized": "<b>ငွေပမာဏ မတွေ့ရှိပါ</b>\n\nဥပမာ -\n· <code>ကော်ဖီ ၄၅၀၀</code>  သို့မဟုတ်  <code>Grab ၆၀၀၀</code>\n· <code>+လစာ ၃၀၀၀၀၀</code>  သို့မဟုတ်  <code>စုငွေ ၅၀၀၀၀</code>",
+        "savings_title": "Piggy Bank စုဗူးများ (Savings Goals)",
+        "savings_none": "စုဗူး မရှိသေးပါ။\n· <code>စုငွေ 50000</code> သို့မဟုတ် <code>/save 50000 ဖုန်းသစ်</code> ဟုပို့၍ စတင်စုဆောင်းပါ။\n· Target သတ်မှတ်ရန် <code>/goal ဖုန်းသစ် 1000000</code> ဟုပို့ပါ။",
+        "savings_deposited": "စုဗူးထဲသို့ ငွေထည့်သွင်းပြီးပါပြီ",
+        "savings_withdrawn": "စုဗူးမှ ငွေပြန်ထုတ်ပြီးပါပြီ",
+        "goal_saved_lbl": "စုဗူးလက်ကျန်",
+        "goal_target_lbl": "ရည်မှန်းချက် (Target)",
+        "goal_created": "စုဗူး ရည်မှန်းချက် သတ်မှတ်ပြီးပါပြီ",
+        "save_usage": "အသုံးပြုနည်း - <code>/save 50000</code> သို့မဟုတ် <code>/save 50000 ဖုန်းသစ်</code>",
+        "withdraw_usage": "အသုံးပြုနည်း - <code>/withdraw 20000</code> သို့မဟုတ် <code>/withdraw 20000 ဖုန်းသစ်</code>",
+        "goal_usage": "အသုံးပြုနည်း - <code>/goal ဖုန်းသစ် 1000000</code>",
+        "withdraw_insufficient": "စုဗူးထဲရှိ လက်ကျန်ငွေထက် ပိုထုတ်၍ မရပါ။",
+        "savings_deleted": "စုငွေမှတ်တမ်း ဖျက်ပြီးပါပြီ · လက်ကျန်ငွေ <b>{bal}</b> သို့ ပြန်လည်ပြင်ဆင်ပြီး",
     },
     "en": {
         "rk_summary": "Monthly Summary",
+        "rk_savings": "Savings",
         "rk_budget": "Budget Limits",
         "rk_ledger": "Recent Ledger",
+        "rk_balance": "Net Balance",
         "rk_export": "Export CSV",
-        "placeholder": 'e.g. "Coffee 4500", "Grab 6000", or "+salary 300000"',
+        "placeholder": 'e.g. "Coffee 4500", "+salary 300000", or "save 50000"',
         "open_app": "Open Piggy Bank",
         "manage_app": "Manage in Piggy Bank",
         "welcome_title": "Piggy Bank Portfolio",
-        "welcome_intro": "Welcome back. Log transactions naturally in English or Myanmar, or open Piggy Bank below.",
-        "net_balance": "Net Balance",
+        "welcome_intro": "Welcome back. Log expenses, income, and savings naturally in English or Myanmar, or open Piggy Bank below.",
+        "net_balance": "Spendable Balance",
+        "total_savings": "Total Savings",
+        "monthly_savings": "Saved This Month",
         "monthly_income": "Monthly Income",
         "monthly_expense": "Monthly Expense",
         "total_income": "Total Income",
@@ -137,7 +157,7 @@ BOT_TEXT = {
         "examples_head": "Quick Entry Examples",
         "commands_head": "Commands",
         "miniapp_card_title": "Piggy Bank & Language",
-        "miniapp_card_body": "Open Piggy Bank for interactive charts, category budgets, and full ledger editing.",
+        "miniapp_card_body": "Open Piggy Bank for interactive charts, savings goals, category budgets, and full ledger editing.",
         "balance_title": "Account Summary",
         "today_title": "Today's Summary",
         "week_title": "Last 7 Days Summary",
@@ -174,7 +194,19 @@ BOT_TEXT = {
         "delete_btn": "Delete Entry",
         "deleted_inline": "Entry deleted · Net Balance restored to <b>{bal}</b>",
         "unknown_cmd": "Unknown command. Send /help for command reference.",
-        "unrecognized": "<b>Amount Not Detected</b>\n\nExamples:\n· <code>Coffee 4500</code>  or  <code>Grab 6000</code>\n· <code>+Freelance 150000</code>  or  <code>ကော်ဖီ ၄၅၀၀</code>",
+        "unrecognized": "<b>Amount Not Detected</b>\n\nExamples:\n· <code>Coffee 4500</code>  or  <code>+Salary 300000</code>\n· <code>save 50000</code>  or  <code>စုငွေ ၅၀၀၀၀</code>",
+        "savings_title": "Piggy Bank Savings Goals",
+        "savings_none": "No savings goals yet.\n· Send <code>save 50000</code> or <code>/save 50000 New Phone</code> to deposit.\n· Set a target with <code>/goal New Phone 1000000</code>.",
+        "savings_deposited": "Saved to Piggy Bank Goal",
+        "savings_withdrawn": "Withdrawn from Savings",
+        "goal_saved_lbl": "Goal Saved",
+        "goal_target_lbl": "Target",
+        "goal_created": "Savings Goal Configured",
+        "save_usage": "Usage: <code>/save 50000</code> or <code>/save 50000 New Phone</code>",
+        "withdraw_usage": "Usage: <code>/withdraw 20000</code> or <code>/withdraw 20000 New Phone</code>",
+        "goal_usage": "Usage: <code>/goal New Phone 1000000</code>",
+        "withdraw_insufficient": "Cannot withdraw more than the current saved balance in that goal.",
+        "savings_deleted": "Savings entry removed · Spendable Balance restored to <b>{bal}</b>",
     },
 }
 
@@ -218,10 +250,14 @@ def build_main_reply_keyboard(lang: str = "my") -> ReplyKeyboardMarkup:
         keyboard=[
             [
                 KeyboardButton(text=d["rk_summary"]),
-                KeyboardButton(text=d["rk_budget"]),
+                KeyboardButton(text=d["rk_savings"]),
             ],
             [
+                KeyboardButton(text=d["rk_budget"]),
                 KeyboardButton(text=d["rk_ledger"]),
+            ],
+            [
+                KeyboardButton(text=d["rk_balance"]),
                 KeyboardButton(text=d["rk_export"]),
             ],
         ],
@@ -323,16 +359,18 @@ def _build_welcome_text(user, bal: dict, month_sum: dict, lang: str) -> str:
         f"<b>{d['welcome_title']}</b>  ·  <i>{d['savings_rate']} {savings_pct}%</i>\n"
         f"{d['welcome_intro']}\n\n"
         f"{d['net_balance']}: <b>{fmt_amount(bal['balance'], cur, lang)}</b>\n"
+        f"{d['total_savings']}: <b>{fmt_amount(bal['savings'], cur, lang)}</b>\n"
         f"{d['monthly_income']}: <code>+{fmt_amount(inc, cur, lang)}</code>\n"
         f"{d['monthly_expense']}: <code>-{fmt_amount(exp, cur, lang)}</code>\n\n"
         f"<b>{d['examples_head']}</b>\n"
-        "· <code>ကော်ဖီ ၄၅၀၀</code>  |  <code>Grab ၆၀၀၀</code>\n"
-        "· <code>+လစာ ၃၀၀၀၀၀</code>  |  <code>Coffee 4500</code>\n\n"
+        "· <code>ကော်ဖီ ၄၅၀၀</code>  |  <code>+လစာ ၃၀၀၀၀၀</code>\n"
+        "· <code>စုငွေ ၅၀၀၀၀</code>  |  <code>save 50000 Phone</code>\n\n"
         f"<b>{d['commands_head']}</b>\n"
+        "/savings — Savings goals &amp; progress\n"
+        "/save <code>50000</code> · /withdraw <code>20000</code> · /goal\n"
         "/summary — Monthly cash flow &amp; categories\n"
         "/budget — Budget utilization &amp; limits\n"
-        "/ledger — Recent transaction ledger\n"
-        "/balance · /today · /week · /undo\n"
+        "/ledger · /balance · /today · /week · /undo\n"
         "/currency <code>MMK</code> · /lang · /export · /dashboard"
     )
 
@@ -397,7 +435,8 @@ async def cmd_balance(message: Message) -> None:
     sign = "+" if net > 0 else ""
     await message.answer(
         f"<b>{d['balance_title']}</b>\n\n"
-        f"{d['net_balance']}\n<b>{sign}{fmt_amount(net, user.currency, lang)}</b>\n\n"
+        f"{d['net_balance']}\n<b>{sign}{fmt_amount(net, user.currency, lang)}</b>\n"
+        f"{d['total_savings']}: <b>{fmt_amount(data['savings'], user.currency, lang)}</b>\n\n"
         f"{d['total_income']}:  <code>+{fmt_amount(data['income'], user.currency, lang)}</code>\n"
         f"{d['total_expense']}: <code>-{fmt_amount(data['expense'], user.currency, lang)}</code>",
         reply_markup=build_mini_app_keyboard(lang),
@@ -450,6 +489,7 @@ async def cmd_month(message: Message) -> None:
         f"<b>{d['summary_title']} · {summary['year']}-{summary['month']:02d}</b>\n",
         f"{d['monthly_income']}:  <code>+{fmt_amount(summary['income'], cur, lang)}</code>",
         f"{d['monthly_expense']}: <code>-{fmt_amount(summary['expense'], cur, lang)}</code>",
+        f"{d['monthly_savings']}: <code>{fmt_amount(summary['savings'], cur, lang)}</code>",
         f"{d['net_balance']}:      <b>{fmt_amount(summary['balance'], cur, lang)}</b>",
     ]
 
@@ -590,33 +630,55 @@ async def cmd_export(message: Message) -> None:
         user = crud.get_or_create_user(db, message.from_user.id)
         lang = crud.get_user_lang(db, user.id)
         txs = crud.get_recent_transactions(db, user.id, limit=5000)
+        sav = crud.get_savings_overview(db, user, entry_limit=2000)
 
     d = BOT_TEXT[lang]
-    if not txs:
+    if not txs and not sav["recent_entries"]:
         await message.answer(d["export_empty"])
         return
 
-    buffer = io.StringIO()
-    writer = csv.writer(buffer)
-    writer.writerow(["ID", "Date", "Type", "Category", "Amount", "Currency", "Note"])
+    combined_rows = []
     for tx in txs:
-        writer.writerow(
-            [
-                tx.id,
-                to_local_dt(tx.created_at).strftime("%Y-%m-%d %H:%M:%S"),
+        dt = to_local_dt(tx.created_at)
+        combined_rows.append(
+            (
+                dt,
+                f"TX-{tx.id}",
+                dt.strftime("%Y-%m-%d %H:%M:%S"),
                 tx.type.upper(),
                 tx.category.name if tx.category else "Uncategorized",
                 f"{tx.amount:.2f}",
                 user.currency,
                 tx.note or "",
-            ]
+            )
         )
+    for entry in sav["recent_entries"]:
+        dt = entry["created_at"]
+        combined_rows.append(
+            (
+                dt,
+                f"SAV-{entry['id']}",
+                dt.strftime("%Y-%m-%d %H:%M:%S"),
+                f"SAVINGS_{entry['action'].upper()}",
+                entry["goal_name"] or "Savings",
+                f"{entry['amount']:.2f}",
+                user.currency,
+                entry["note"] or "",
+            )
+        )
+    combined_rows.sort(key=lambda r: r[0], reverse=True)
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(["ID", "Date", "Type", "Category", "Amount", "Currency", "Note"])
+    for row in combined_rows:
+        writer.writerow(row[1:])
 
     csv_bytes = ("\ufeff" + buffer.getvalue()).encode("utf-8")
     doc = BufferedInputFile(csv_bytes, filename="piggybank-statement.csv")
     await message.answer_document(
         doc,
-        caption=d["export_caption"].format(n=len(txs)),
+        caption=d["export_caption"].format(n=len(combined_rows)),
     )
 
 
@@ -701,6 +763,226 @@ async def cmd_dashboard(message: Message) -> None:
     )
 
 
+def _parse_amount_and_label(raw_args: str) -> tuple[Decimal | None, str | None]:
+    normalized = raw_args.strip().translate(MYANMAR_DIGITS)
+    if not normalized:
+        return None, None
+    match = AMOUNT_PATTERN.search(normalized)
+    if not match:
+        return None, normalized[:100]
+    amt = _to_decimal(match.group(1), match.group(2))
+    rest = (normalized[: match.start()] + " " + normalized[match.end() :]).strip()
+    return amt, (rest[:100] if rest else None)
+
+
+def build_savings_receipt_keyboard(
+    entry_id: int,
+    goals,
+    active_goal_id: int,
+    lang: str = "my",
+    allow_goal_switch: bool = True,
+) -> InlineKeyboardMarkup:
+    d = BOT_TEXT[lang]
+    rows = []
+    if allow_goal_switch and len(goals) > 1:
+        btns = [
+            InlineKeyboardButton(
+                text=f"• {g.name}" if g.id == active_goal_id else g.name,
+                callback_data=f"setgoal:{entry_id}:{g.id}",
+            )
+            for g in goals
+        ]
+        rows.extend([btns[i : i + 2] for i in range(0, len(btns), 2)])
+    rows.append(
+        [
+            InlineKeyboardButton(
+                text=d["delete_btn"],
+                callback_data=f"delsav:{entry_id}",
+            )
+        ]
+    )
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def _format_savings_receipt(
+    entry,
+    goal_saved: Decimal,
+    goal_target: Decimal | None,
+    currency: str,
+    net_balance: Decimal,
+    lang: str,
+) -> str:
+    d = BOT_TEXT[lang]
+    is_dep = entry.action == "deposit"
+    header = d["savings_deposited"] if is_dep else d["savings_withdrawn"]
+    sign = "+" if is_dep else "-"
+    goal_name = escape(entry.goal.name if entry.goal else "Savings")
+    ts = to_local_dt(entry.created_at).strftime("%b %d, %H:%M")
+
+    progress_block = ""
+    if goal_target and goal_target > 0:
+        pct = (goal_saved / goal_target) * Decimal("100")
+        bar = build_progress_bar(pct)
+        progress_block = (
+            f"\n<code>{bar}</code>\n"
+            f"<i>{fmt_amount(goal_saved, currency, lang)} / {fmt_amount(goal_target, currency, lang)}</i>"
+        )
+
+    return (
+        f"<b>{header}</b>\n"
+        f"<b>{goal_name}</b>  ·  <code>{sign}{fmt_amount(entry.amount, currency, lang)}</code>\n\n"
+        f"{d['goal_saved_lbl']}: <b>{fmt_amount(goal_saved, currency, lang)}</b>\n"
+        f"{d['time_lbl']}: <code>{ts}</code>\n"
+        f"{d['updated_bal_lbl']}: <b>{fmt_amount(net_balance, currency, lang)}</b>"
+        f"{progress_block}"
+    )
+
+
+@router.message(Command("savings"))
+async def cmd_savings(message: Message) -> None:
+    with open_db() as db:
+        user = crud.get_or_create_user(db, message.from_user.id)
+        lang = crud.get_user_lang(db, user.id)
+        overview = crud.get_savings_overview(db, user)
+
+    d = BOT_TEXT[lang]
+    cur = user.currency
+    if not overview["goals"]:
+        await message.answer(
+            f"<b>{d['savings_title']}</b>\n\n{d['savings_none']}",
+            reply_markup=build_mini_app_keyboard(lang),
+        )
+        return
+
+    lines = [
+        f"<b>{d['savings_title']}</b>\n",
+        f"{d['total_savings']}: <b>{fmt_amount(overview['total_saved'], cur, lang)}</b>",
+        f"{d['net_balance']}: <b>{fmt_amount(overview['spendable_balance'], cur, lang)}</b>",
+        "",
+    ]
+    for g in overview["goals"]:
+        g_name = escape(g["name"])
+        g_saved = g["saved_amount"]
+        g_target = g["target_amount"]
+        if g_target and g_target > 0:
+            pct = (g_saved / g_target) * Decimal("100")
+            bar = build_progress_bar(pct)
+            lines.append(
+                f"· <b>{g_name}</b>\n"
+                f"  <code>{bar}</code>\n"
+                f"  <code>{fmt_amount(g_saved, cur, lang)} / {fmt_amount(g_target, cur, lang)}</code>"
+            )
+        else:
+            lines.append(
+                f"· <b>{g_name}</b> — <b>{fmt_amount(g_saved, cur, lang)}</b>"
+            )
+
+    await message.answer(
+        "\n".join(lines),
+        reply_markup=build_mini_app_keyboard(lang),
+    )
+
+
+@router.message(Command("goal"))
+async def cmd_goal(message: Message) -> None:
+    raw_args = (message.text or "").partition(" ")[2].strip()
+    with open_db() as db:
+        user = crud.get_or_create_user(db, message.from_user.id)
+        lang = crud.get_user_lang(db, user.id)
+        d = BOT_TEXT[lang]
+
+        if not raw_args:
+            await message.answer(d["goal_usage"])
+            return
+
+        target_amt, goal_name = _parse_amount_and_label(raw_args)
+        if not goal_name:
+            await message.answer(d["goal_usage"])
+            return
+
+        goal = crud.get_or_create_savings_goal(
+            db, user.id, goal_name=goal_name, lang=lang, target_amount=target_amt
+        )
+        saved = crud.get_goal_saved_amount(db, user.id, goal.id)
+
+    lines = [
+        f"<b>{d['goal_created']}</b>\n",
+        f"<b>{escape(goal.name)}</b>",
+        f"{d['goal_saved_lbl']}: <b>{fmt_amount(saved, user.currency, lang)}</b>",
+    ]
+    if goal.target_amount and goal.target_amount > 0:
+        pct = (saved / goal.target_amount) * Decimal("100")
+        lines.append(f"{d['goal_target_lbl']}: <b>{fmt_amount(goal.target_amount, user.currency, lang)}</b>")
+        lines.append(f"<code>{build_progress_bar(pct)}</code>")
+
+    await message.answer("\n".join(lines), reply_markup=build_mini_app_keyboard(lang))
+
+
+@router.message(Command("save"))
+async def cmd_save(message: Message) -> None:
+    raw_args = (message.text or "").partition(" ")[2].strip()
+    with open_db() as db:
+        user = crud.get_or_create_user(db, message.from_user.id)
+        lang = crud.get_user_lang(db, user.id)
+        d = BOT_TEXT[lang]
+
+        amt, goal_name = _parse_amount_and_label(raw_args)
+        if amt is None:
+            await message.answer(d["save_usage"])
+            return
+
+        goal = crud.get_or_create_savings_goal(db, user.id, goal_name=goal_name, lang=lang)
+        entry = crud.add_savings_entry(db, user.id, goal.id, "deposit", amt, note=goal_name)
+        goal_saved = crud.get_goal_saved_amount(db, user.id, goal.id)
+        goal_target = goal.target_amount
+        bal = crud.get_balance(db, user.id)
+        all_goals = crud.get_savings_goals(db, user.id)
+
+    await message.answer(
+        _format_savings_receipt(
+            entry, goal_saved, goal_target, user.currency, bal["balance"], lang
+        ),
+        reply_markup=build_savings_receipt_keyboard(
+            entry.id, all_goals, active_goal_id=goal.id, lang=lang
+        ),
+    )
+
+
+@router.message(Command("withdraw"))
+async def cmd_withdraw(message: Message) -> None:
+    raw_args = (message.text or "").partition(" ")[2].strip()
+    with open_db() as db:
+        user = crud.get_or_create_user(db, message.from_user.id)
+        lang = crud.get_user_lang(db, user.id)
+        d = BOT_TEXT[lang]
+
+        amt, goal_name = _parse_amount_and_label(raw_args)
+        if amt is None:
+            await message.answer(d["withdraw_usage"])
+            return
+
+        goal = crud.get_or_create_savings_goal(db, user.id, goal_name=goal_name, lang=lang)
+        try:
+            entry = crud.add_savings_entry(db, user.id, goal.id, "withdraw", amt, note=goal_name)
+        except ValueError:
+            await message.answer(d["withdraw_insufficient"])
+            return
+
+        goal_saved = crud.get_goal_saved_amount(db, user.id, goal.id)
+        goal_target = goal.target_amount
+        bal = crud.get_balance(db, user.id)
+        all_goals = crud.get_savings_goals(db, user.id)
+
+    await message.answer(
+        _format_savings_receipt(
+            entry, goal_saved, goal_target, user.currency, bal["balance"], lang
+        ),
+        reply_markup=build_savings_receipt_keyboard(
+            entry.id, all_goals, active_goal_id=goal.id, lang=lang, allow_goal_switch=False
+        ),
+    )
+
+
 # Persistent Reply Keyboard quick-tap handlers (bilingual + legacy cached buttons, registered BEFORE F.text)
 @router.message(
     F.text.in_({"လစဉ် အကျဉ်းချုပ်", "Monthly Summary", "Month", "📊 Month"})
@@ -730,7 +1012,16 @@ async def btn_export(message: Message) -> None:
     await cmd_export(message)
 
 
-@router.message(F.text.in_({"Balance", "💰 Balance", "လက်ကျန်ငွေ"}))
+@router.message(
+    F.text.in_({"စုဗူး / စုငွေ", "Savings", "စုဗူး", "စုငွေ"})
+)
+async def btn_savings(message: Message) -> None:
+    await cmd_savings(message)
+
+
+@router.message(
+    F.text.in_({"Balance", "💰 Balance", "လက်ကျန်ငွေ", "သုံးစွဲနိုင်သော လက်ကျန်ငွေ", "Net Balance", "Spendable Balance"})
+)
 async def btn_balance(message: Message) -> None:
     await cmd_balance(message)
 
@@ -790,6 +1081,28 @@ async def handle_entry(message: Message) -> None:
             return
 
         tx_type, amount, clean_note = parsed
+        if tx_type == "savings":
+            goal = crud.get_or_create_savings_goal(
+                db, user.id, goal_name=clean_note, lang=lang
+            )
+            entry = crud.add_savings_entry(
+                db, user.id, goal.id, "deposit", amount, note=clean_note
+            )
+            goal_saved = crud.get_goal_saved_amount(db, user.id, goal.id)
+            goal_target = goal.target_amount
+            bal = crud.get_balance(db, user.id)
+            all_goals = crud.get_savings_goals(db, user.id)
+
+            await message.answer(
+                _format_savings_receipt(
+                    entry, goal_saved, goal_target, user.currency, bal["balance"], lang
+                ),
+                reply_markup=build_savings_receipt_keyboard(
+                    entry.id, all_goals, active_goal_id=goal.id, lang=lang
+                ),
+            )
+            return
+
         tx = crud.create_transaction(db, user.id, tx_type, amount, clean_note)
         bal = crud.get_balance(db, user.id)
         categories = crud.get_categories(db, user.id, tx_type)
@@ -902,3 +1215,70 @@ async def handle_set_lang_callback(callback: CallbackQuery) -> None:
         reply_markup=build_main_reply_keyboard(lang),
     )
     await callback.answer(d["lang_switched"])
+
+
+@router.callback_query(F.data.startswith("setgoal:"))
+async def handle_change_savings_goal(callback: CallbackQuery) -> None:
+    try:
+        _, entry_id_str, goal_id_str = (callback.data or "").split(":")
+        entry_id, goal_id = int(entry_id_str), int(goal_id_str)
+    except ValueError:
+        await callback.answer("Invalid selection.", show_alert=True)
+        return
+
+    with open_db() as db:
+        user = crud.get_or_create_user(db, callback.from_user.id)
+        lang = crud.get_user_lang(db, user.id)
+        entry = crud.move_savings_entry_goal(db, user.id, entry_id, goal_id)
+        if not entry:
+            await callback.answer("Savings entry not found.", show_alert=True)
+            return
+        goal_saved = crud.get_goal_saved_amount(db, user.id, entry.goal_id)
+        goal_target = entry.goal.target_amount if entry.goal else None
+        bal = crud.get_balance(db, user.id)
+        all_goals = crud.get_savings_goals(db, user.id)
+
+    goal_name = entry.goal.name if entry.goal else "Savings"
+    try:
+        await callback.message.edit_text(
+            _format_savings_receipt(
+                entry, goal_saved, goal_target, user.currency, bal["balance"], lang
+            ),
+            reply_markup=build_savings_receipt_keyboard(
+                entry.id, all_goals, active_goal_id=entry.goal_id, lang=lang
+            ),
+        )
+    except TelegramBadRequest:
+        pass
+    await callback.answer(goal_name)
+
+
+@router.callback_query(F.data.startswith("delsav:"))
+async def handle_delete_savings_callback(callback: CallbackQuery) -> None:
+    try:
+        _, entry_id_str = (callback.data or "").split(":")
+        entry_id = int(entry_id_str)
+    except ValueError:
+        await callback.answer("Invalid action.", show_alert=True)
+        return
+
+    with open_db() as db:
+        user = crud.get_or_create_user(db, callback.from_user.id)
+        lang = crud.get_user_lang(db, user.id)
+        d = BOT_TEXT[lang]
+        try:
+            deleted = crud.delete_savings_entry(db, user.id, entry_id)
+        except ValueError as exc:
+            await callback.answer(str(exc), show_alert=True)
+            return
+        if not deleted:
+            await callback.answer("Already deleted.", show_alert=True)
+            return
+        bal = crud.get_balance(db, user.id)
+
+    restored = fmt_amount(bal["balance"], user.currency, lang)
+    try:
+        await callback.message.edit_text(d["savings_deleted"].format(bal=restored))
+    except TelegramBadRequest:
+        pass
+    await callback.answer("Deleted")

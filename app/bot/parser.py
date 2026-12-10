@@ -19,6 +19,11 @@ INCOME_KEYWORDS = {
     "မုန့်ဖိုး", "လက်ဆောင်", "အမြတ်", "အချိန်ပိုင်း",
 }
 
+SAVINGS_KEYWORDS = {
+    "save", "saved", "saving", "savings", "piggy", "piggybank",
+    "စုငွေ", "စုဗူး", "ပိုက်ဆံစု", "ငွေစု", "စုမယ်", "စုတယ်", "စုထား", "စုဆောင်း",
+}
+
 EXPENSE_KEYWORDS = {
     "spent", "spend", "paid", "pay", "bought", "buy", "cost", "used",
     "expense", "bill", "ordered", "order", "ate", "drank", "took",
@@ -60,11 +65,12 @@ def _to_decimal(raw_number: str, suffix: str) -> Decimal | None:
         return None
 
 
-def _clean_note(text: str, amount_span: tuple[int, int]) -> str | None:
+def _clean_note(text: str, amount_span: tuple[int, int], strip_savings_words: bool = False) -> str | None:
     without_amount = (text[: amount_span[0]] + " " + text[amount_span[1] :]).strip()
     without_sign = re.sub(r"^[+-]\s*", "", without_amount)
     tokens = re.findall(r"[A-Za-z0-9\u1000-\u109F'-]+", without_sign)
-    filtered = [t for t in tokens if t.lower() not in STOP_WORDS]
+    blocked = STOP_WORDS | SAVINGS_KEYWORDS if strip_savings_words else STOP_WORDS
+    filtered = [t for t in tokens if t.lower() not in blocked]
     note = " ".join(filtered).strip()
     return note[:255] if note else None
 
@@ -116,6 +122,11 @@ def parse_message(text: str) -> tuple[str, Decimal, str | None] | None:
 
     if explicit_sign:
         return explicit_sign, amount, note
+
+    is_savings = _contains_keyword(lower_text, SAVINGS_KEYWORDS)
+    if is_savings:
+        sav_note = _clean_note(stripped, amount_match.span(), strip_savings_words=True)
+        return "savings", amount, sav_note
 
     is_income = _contains_keyword(lower_text, INCOME_KEYWORDS)
     is_expense = _contains_keyword(lower_text, EXPENSE_KEYWORDS)

@@ -36,6 +36,9 @@ class User(Base):
     categories: Mapped[list["Category"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
+    savings_goals: Mapped[list["SavingsGoal"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
 
 
 class Category(Base):
@@ -97,3 +100,42 @@ class CategoryBudget(Base):
         ForeignKey("categories.id", ondelete="CASCADE"), index=True, nullable=False
     )
     monthly_limit: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+
+
+class SavingsGoal(Base):
+    __tablename__ = "savings_goals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    target_amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_local, server_default=func.now(), nullable=False
+    )
+
+    user: Mapped["User"] = relationship(back_populates="savings_goals")
+    entries: Mapped[list["SavingsEntry"]] = relationship(
+        back_populates="goal", cascade="all, delete-orphan"
+    )
+
+
+class SavingsEntry(Base):
+    __tablename__ = "savings_entries"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    goal_id: Mapped[int] = mapped_column(
+        ForeignKey("savings_goals.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    action: Mapped[str] = mapped_column(String(20), nullable=False)  # "deposit" or "withdraw"
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    note: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=now_local, server_default=func.now(), index=True, nullable=False
+    )
+
+    goal: Mapped["SavingsGoal"] = relationship(back_populates="entries")

@@ -3,7 +3,15 @@ from decimal import Decimal
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 from app.config import LOCAL_TZ, now_local, to_local_dt
-from app.models import Category, CategoryBudget, Transaction, User, UserPreference
+from app.models import (
+    Category,
+    CategoryBudget,
+    SavingsEntry,
+    SavingsGoal,
+    Transaction,
+    User,
+    UserPreference,
+)
 
 KEYWORD_CATEGORY_MAP = {
     "expense": {
@@ -152,6 +160,38 @@ def update_transaction_category(
     )
 
 
+def get_total_savings(db: Session, user_id: int) -> Decimal:
+    deposited = db.scalar(
+        select(func.coalesce(func.sum(SavingsEntry.amount), Decimal("0.00"))).where(
+            SavingsEntry.user_id == user_id, SavingsEntry.action == "deposit"
+        )
+    )
+    withdrawn = db.scalar(
+        select(func.coalesce(func.sum(SavingsEntry.amount), Decimal("0.00"))).where(
+            SavingsEntry.user_id == user_id, SavingsEntry.action == "withdraw"
+        )
+    )
+    return max(Decimal("0.00"), deposited - withdrawn)
+
+
+def get_goal_saved_amount(db: Session, user_id: int, goal_id: int) -> Decimal:
+    deposited = db.scalar(
+        select(func.coalesce(func.sum(SavingsEntry.amount), Decimal("0.00"))).where(
+            SavingsEntry.user_id == user_id,
+            SavingsEntry.goal_id == goal_id,
+            SavingsEntry.action == "deposit",
+        )
+    )
+    withdrawn = db.scalar(
+        select(func.coalesce(func.sum(SavingsEntry.amount), Decimal("0.00"))).where(
+            SavingsEntry.user_id == user_id,
+            SavingsEntry.goal_id == goal_id,
+            SavingsEntry.action == "withdraw",
+        )
+    )
+    return max(Decimal("0.00"), deposited - withdrawn)
+
+
 def get_balance(db: Session, user_id: int) -> dict[str, Decimal]:
     income = db.scalar(
         select(func.coalesce(func.sum(Transaction.amount), Decimal("0.00"))).where(
@@ -163,10 +203,12 @@ def get_balance(db: Session, user_id: int) -> dict[str, Decimal]:
             Transaction.user_id == user_id, Transaction.type == "expense"
         )
     )
+    savings = get_total_savings(db, user_id)
     return {
         "income": income,
         "expense": expense,
-        "balance": income - expense,
+        "savings": savings,
+        "balance": income - expense - savings,
     }
 
 
@@ -199,6 +241,22 @@ def get_monthly_summary(
             *base_filter, Transaction.type == "expense"
         )
     )
+    sav_filter = [
+        SavingsEntry.user_id == user_id,
+        SavingsEntry.created_at >= month_start,
+        SavingsEntry.created_at < next_month_start,
+    ]
+    month_dep = db.scalar(
+        select(func.coalesce(func.sum(SavingsEntry.amount), Decimal("0.00"))).where(
+            *sav_filter, SavingsEntry.action == "deposit"
+        )
+    )
+    month_wd = db.scalar(
+        select(func.coalesce(func.sum(SavingsEntry.amount), Decimal("0.00"))).where(
+            *sav_filter, SavingsEntry.action == "withdraw"
+        )
+    )
+    monthly_savings = month_dep - month_wd
 
     cat_rows = db.execute(
         select(
@@ -216,7 +274,8 @@ def get_monthly_summary(
         "month": month,
         "income": income,
         "expense": expense,
-        "balance": income - expense,
+        "savings": monthly_savings,
+        "balance": income - expense - monthly_savings,
         "expense_by_category": [(row.category, row.total) for row in cat_rows],
     }
 
@@ -237,6 +296,7 @@ def get_all_time_summary(db: Session, user_id: int) -> dict:
     return {
         "income": totals["income"],
         "expense": totals["expense"],
+        "savings": totals["savings"],
         "balance": totals["balance"],
         "expense_by_category": [(row.category, row.total) for row in cat_rows],
     }
@@ -480,6 +540,21 @@ def get_period_summary(db: Session, user_id: int, days: int = 1) -> dict:
             *base_filter, Transaction.type == "expense"
         )
     )
+    sav_dep = db.scalar(
+        select(func.coalesce(func.sum(SavingsEntry.amount), Decimal("0.00"))).where(
+            SavingsEntry.user_id == user_id,
+            SavingsEntry.created_at >= start_dt,
+            SavingsEntry.action == "deposit",
+        )
+    )
+    sav_wd = db.scalar(
+        select(func.coalesce(func.sum(SavingsEntry.amount), Decimal("0.00"))).where(
+            SavingsEntry.user_id == user_id,
+            SavingsEntry.created_at >= start_dt,
+            SavingsEntry.action == "withdraw",
+        )
+    )
+    net_sav = sav_dep - sav_wd
     tx_count = db.scalar(
         select(func.count(Transaction.id)).where(*base_filter)
     )
@@ -488,6 +563,293 @@ def get_period_summary(db: Session, user_id: int, days: int = 1) -> dict:
         "label": label,
         "income": income,
         "expense": expense,
-        "balance": income - expense,
+        "savings": net_sav,
+        "balance": income - expense - net_sav,
         "count": tx_count or 0,
+    }
+
+
+def get_savings_goals(db: Session, user_id: int) -> list[SavingsGoal]:
+    stmt = (
+        select(SavingsGoal)
+        .where(SavingsGoal.user_id == user_id)
+        .order_by(SavingsGoal.id.asc())
+    )
+    return list(db.scalars(stmt).all())
+
+
+def create_savings_goal(
+    db: Session,
+    user_id: int,
+    name: str,
+    target_amount: Decimal | None = None,
+) -> SavingsGoal:
+    cleaned_name = name.strip()[:100]
+    cleaned_target = (
+        target_amount
+        if target_amount is not None and target_amount > 0
+        else None
+    )
+    goal = SavingsGoal(
+        user_id=user_id,
+        name=cleaned_name,
+        target_amount=cleaned_target,
+    )
+    db.add(goal)
+    db.commit()
+    db.refresh(goal)
+    return goal
+
+
+def update_savings_goal(
+    db: Session,
+    user_id: int,
+    goal_id: int,
+    *,
+    name: str | None = None,
+    update_name: bool = False,
+    target_amount: Decimal | None = None,
+    update_target: bool = False,
+) -> SavingsGoal | None:
+    goal = db.scalar(
+        select(SavingsGoal).where(
+            SavingsGoal.id == goal_id, SavingsGoal.user_id == user_id
+        )
+    )
+    if not goal:
+        return None
+    if update_name and name and name.strip():
+        goal.name = name.strip()[:100]
+    if update_target:
+        goal.target_amount = (
+            target_amount
+            if target_amount is not None and target_amount > 0
+            else None
+        )
+    db.commit()
+    db.refresh(goal)
+    return goal
+
+
+def delete_savings_goal(db: Session, user_id: int, goal_id: int) -> bool:
+    goal = db.scalar(
+        select(SavingsGoal).where(
+            SavingsGoal.id == goal_id, SavingsGoal.user_id == user_id
+        )
+    )
+    if not goal:
+        return False
+    db.delete(goal)
+    db.commit()
+    return True
+
+
+def get_or_create_savings_goal(
+    db: Session,
+    user_id: int,
+    goal_name: str | None = None,
+    lang: str = "my",
+    target_amount: Decimal | None = None,
+) -> SavingsGoal:
+    goals = get_savings_goals(db, user_id)
+    cleaned = (goal_name or "").strip()[:100]
+
+    if cleaned:
+        lower = cleaned.lower()
+        for g in goals:
+            if g.name.lower() == lower:
+                if target_amount is not None and target_amount > 0:
+                    g.target_amount = target_amount
+                    db.commit()
+                    db.refresh(g)
+                return g
+        return create_savings_goal(db, user_id, cleaned, target_amount=target_amount)
+
+    if len(goals) == 1:
+        return goals[0]
+
+    default_names = {"အထွေထွေ စုဗူး", "general savings"}
+    for g in goals:
+        if g.name.lower() in default_names:
+            return g
+
+    if goals:
+        return goals[0]
+
+    fallback = "General Savings" if lang == "en" else "အထွေထွေ စုဗူး"
+    return create_savings_goal(db, user_id, fallback, target_amount=target_amount)
+
+
+def add_savings_entry(
+    db: Session,
+    user_id: int,
+    goal_id: int,
+    action: str,
+    amount: Decimal,
+    note: str | None = None,
+) -> SavingsEntry:
+    goal = db.scalar(
+        select(SavingsGoal).where(
+            SavingsGoal.id == goal_id, SavingsGoal.user_id == user_id
+        )
+    )
+    if not goal:
+        raise ValueError("Savings goal not found.")
+
+    norm_action = "withdraw" if action == "withdraw" else "deposit"
+    if norm_action == "withdraw":
+        current_saved = get_goal_saved_amount(db, user_id, goal_id)
+        if amount > current_saved:
+            raise ValueError("Insufficient savings in this goal.")
+
+    entry = SavingsEntry(
+        user_id=user_id,
+        goal_id=goal_id,
+        action=norm_action,
+        amount=amount,
+        note=note.strip()[:255] if note and note.strip() else None,
+    )
+    db.add(entry)
+    db.commit()
+    db.refresh(entry)
+    return db.scalar(
+        select(SavingsEntry)
+        .options(joinedload(SavingsEntry.goal))
+        .where(SavingsEntry.id == entry.id)
+    )
+
+
+def move_savings_entry_goal(
+    db: Session, user_id: int, entry_id: int, new_goal_id: int
+) -> SavingsEntry | None:
+    entry = db.scalar(
+        select(SavingsEntry).where(
+            SavingsEntry.id == entry_id, SavingsEntry.user_id == user_id
+        )
+    )
+    goal = db.scalar(
+        select(SavingsGoal).where(
+            SavingsGoal.id == new_goal_id, SavingsGoal.user_id == user_id
+        )
+    )
+    if not entry or not goal:
+        return None
+    if entry.action == "withdraw":
+        avail = get_goal_saved_amount(db, user_id, new_goal_id)
+        if entry.amount > avail:
+            return None
+    entry.goal_id = new_goal_id
+    db.commit()
+    return db.scalar(
+        select(SavingsEntry)
+        .options(joinedload(SavingsEntry.goal))
+        .where(SavingsEntry.id == entry.id)
+    )
+
+
+def delete_savings_entry(db: Session, user_id: int, entry_id: int) -> bool:
+    entry = db.scalar(
+        select(SavingsEntry).where(
+            SavingsEntry.id == entry_id, SavingsEntry.user_id == user_id
+        )
+    )
+    if not entry:
+        return False
+    if entry.action == "deposit":
+        current_saved = get_goal_saved_amount(db, user_id, entry.goal_id)
+        if current_saved < entry.amount:
+            raise ValueError("Cannot remove deposit after funds were already withdrawn.")
+    db.delete(entry)
+    db.commit()
+    return True
+
+
+def get_savings_overview(
+    db: Session, user: User, entry_limit: int = 30
+) -> dict:
+    goals = get_savings_goals(db, user.id)
+    agg_rows = db.execute(
+        select(
+            SavingsEntry.goal_id,
+            SavingsEntry.action,
+            func.coalesce(func.sum(SavingsEntry.amount), Decimal("0.00")).label("total"),
+        )
+        .where(SavingsEntry.user_id == user.id)
+        .group_by(SavingsEntry.goal_id, SavingsEntry.action)
+    ).all()
+
+    totals_map: dict[int, dict[str, Decimal]] = {}
+    for row in agg_rows:
+        g_bucket = totals_map.setdefault(
+            row.goal_id, {"deposit": Decimal("0.00"), "withdraw": Decimal("0.00")}
+        )
+        g_bucket[row.action] = row.total
+
+    goal_items = []
+    total_saved = Decimal("0.00")
+    total_target = Decimal("0.00")
+    has_any_target = False
+
+    for g in goals:
+        b = totals_map.get(g.id, {"deposit": Decimal("0.00"), "withdraw": Decimal("0.00")})
+        saved = max(Decimal("0.00"), b.get("deposit", Decimal("0.00")) - b.get("withdraw", Decimal("0.00")))
+        total_saved += saved
+
+        pct: float | None = None
+        rem: Decimal | None = None
+        if g.target_amount and g.target_amount > 0:
+            has_any_target = True
+            total_target += g.target_amount
+            pct = round(float((saved / g.target_amount) * Decimal("100")), 1)
+            rem = max(Decimal("0.00"), g.target_amount - saved)
+
+        goal_items.append(
+            {
+                "id": g.id,
+                "name": g.name,
+                "saved_amount": saved,
+                "target_amount": g.target_amount,
+                "percent": pct,
+                "remaining_amount": rem,
+                "created_at": to_local_dt(g.created_at),
+            }
+        )
+
+    overall_pct = (
+        round(float((total_saved / total_target) * Decimal("100")), 1)
+        if has_any_target and total_target > 0
+        else None
+    )
+
+    recent_entries_orm = list(
+        db.scalars(
+            select(SavingsEntry)
+            .options(joinedload(SavingsEntry.goal))
+            .where(SavingsEntry.user_id == user.id)
+            .order_by(SavingsEntry.created_at.desc(), SavingsEntry.id.desc())
+            .limit(entry_limit)
+        ).all()
+    )
+    recent_entries = [
+        {
+            "id": e.id,
+            "goal_id": e.goal_id,
+            "goal_name": e.goal.name if e.goal else "",
+            "action": "withdraw" if e.action == "withdraw" else "deposit",
+            "amount": e.amount,
+            "note": e.note,
+            "created_at": to_local_dt(e.created_at),
+        }
+        for e in recent_entries_orm
+    ]
+
+    bal = get_balance(db, user.id)
+    return {
+        "currency": user.currency,
+        "spendable_balance": bal["balance"],
+        "total_saved": total_saved,
+        "total_target": total_target if has_any_target else None,
+        "overall_percent": overall_pct,
+        "goals": goal_items,
+        "recent_entries": recent_entries,
     }
