@@ -55,8 +55,8 @@ async def telegram_webhook(
 
     data = await request.json()
     update = Update.model_validate(data, context={"bot": bot})
-    try:
-        await dp.feed_update(bot, update)
-    finally:
-        await bot.session.close()
+    # Keep the shared Bot session alive between webhook requests. Closing it
+    # after every update forces a new HTTPS connection for every message and
+    # adds avoidable latency. The app lifespan closes it during shutdown.
+    await dp.feed_update(bot, update)
     return {"ok": True}
